@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build --base=./",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:play": "node tests/play.mjs"
+    "test:play": "node tests/play.mjs",
+    "build:single": "npm run build && node single.mjs"
   },
   "dependencies": {
     "@fontsource/gowun-batang": "^5.3.1",

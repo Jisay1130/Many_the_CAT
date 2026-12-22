@@ -2,7 +2,11 @@
 
 소리를 듣는 청소기 벌레를 피해, 고양이 매니가 황금 캣닢 5개를 모아 분홍 가방으로 돌아가는 3D 잠입 게임입니다. 브라우저에서 실행됩니다.
 
-## 실행
+## 바로 해 보기
+
+[Releases](https://github.com/Jisay1130/Many_the_CAT/releases)에서 `manys-dune.html`을 내려받아 Chrome으로 엽니다. 설치할 것은 없습니다.
+
+## 개발용 실행
 
 Node.js 22 이상이 필요합니다.
 
@@ -52,4 +56,5 @@ npm run dev
 ```bash
 npm test          # 게임 규칙
 npm run build     # 타입 검사와 배포용 빌드 (dist/)
+npm run build:single   # 파일 하나짜리 실행본 (dist/manys-dune.html)
 ```
