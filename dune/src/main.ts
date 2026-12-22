@@ -15,6 +15,7 @@ import { Footprints, Particles } from './fx';
 import { Sound } from './audio';
 import { Hud } from './hud';
 import { NO_INPUT, RULES, createSim, nearestPlant, step, type GameEvent, type Input, type Sim } from './sim';
+import { buy, load, newSave, settle, store, type UpgradeId } from './save';
 import { SHELTER, START, clamp, heightAt, lerp, normalAt } from './terrain';
 
 type Screen = 'title' | 'play' | 'pause' | 'end';
@@ -105,6 +106,8 @@ function readInput(): Input {
 let screen: Screen = 'title', sim: Sim = createSim(1);
 let time = 0, shake = 0, endT = 0, fade = 0, digT = 0, trailT = 0, strike = 0, mound = 0, pulseT = 0, landed = false, titleT = 5, gaze = 0;
 const seen = new Set<string>();
+let save = load(), kept = 0, stored = true;
+cat.setScarf(save.up.suit > 0);
 const look = new THREE.Vector3(), camPos = new THREE.Vector3(), tmp = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
 const tilt = new THREE.Quaternion(), spin = new THREE.Quaternion();
 
@@ -112,31 +115,44 @@ function once(id: string, html: string, sec = 6) { if (!seen.has(id)) { seen.add
 
 function begin() {
   sound.start();
-  sim = createSim((Math.random() * 1e9) | 0);
+  sim = createSim((Math.random() * 1e9) | 0, save.stage, save.up);
   screen = 'play'; endT = 0; landed = false; strike = 0; mound = 0;
   yaw = Math.atan2(SHELTER.x - START.x, SHELTER.z - START.z) + 0.3; pitch = 0.17;
   sim.cat.heading = yaw;
   keys.clear(); prints.clear(); hud.reset(); hud.show(true); hud.dark(0); fade = 0;
   worm.group.visible = false;
-  world.plants.forEach((p) => { p.visible = true; });
+  world.plants.forEach((p, i) => {
+    const { x, z } = sim.plants[i];
+    p.visible = true; p.position.set(x, heightAt(x, z) - 0.05, z);
+  });
   world.bowlWater.forEach((w) => { w.visible = true; });
   cat.setVisible(true); cat.root.scale.setScalar(CAT_SCALE);
   snapCamera();
   lock();
   once('start', '<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>로 걷습니다. 나침반의 노란 표시가 캣닢입니다', 8);
 }
-function pause() { if (screen !== 'play') return; screen = 'pause'; keys.clear(); document.exitPointerLock?.(); sound.update(0, 0, false); hud.pause(resume); }
+/** 탐험 결과를 바로 저장한다. 결과 화면 전에 창을 닫아도 남는다. */
+function finish() { kept = settle(save, sim.phase === 'won', sim.catnip, sim.time); stored = store(save); }
+function openBag(focus?: UpgradeId) {
+  hud.bag(save, (id) => {
+    if (buy(save, id)) { store(save); sound.start(); sound.harvest(); cat.setScarf(save.up.suit > 0); cat.lick(); }
+    openBag(id);
+  }, begin, () => { save = newSave(); store(save); cat.setScarf(false); toTitle(); }, focus);
+}
+function toTitle() { screen = 'title'; titleT = 5; cat.setVisible(true); cat.root.scale.setScalar(CAT_SCALE); hud.title(save, begin, () => openBag()); }
+function quit() { finish(); worm.group.visible = false; world.sand.uStrike.value.w = 0; hud.show(false); toTitle(); }
+function pause() { if (screen !== 'play') return; screen = 'pause'; keys.clear(); document.exitPointerLock?.(); sound.update(0, 0, false); hud.pause(resume, quit); }
 function resume() { screen = 'play'; lock(); }
 
 function handle(e: GameEvent) {
   const w = sim.worm, c = sim.cat;
   switch (e) {
-    case 'meow': sound.meow(); world.pulse(c.x + Math.sin(c.heading) * RULES.meowRange, c.z + Math.cos(c.heading) * RULES.meowRange, 2); break;
+    case 'meow': sound.meow(); cat.meow(); world.pulse(c.x + Math.sin(c.heading) * sim.rules.meowRange, c.z + Math.cos(c.heading) * sim.rules.meowRange, 2); break;
     case 'heard': sound.alert(); once('heard', '벌레가 들었습니다. 멈추고, 살금살금 옆으로 비켜나세요'); break;
     case 'telegraph': shake = Math.max(shake, 0.25); break;
     case 'breach': sound.breach(); dust.burst(w.x, w.z); landed = false; shake = Math.max(shake, clamp(1.5 - Math.hypot(w.x - c.x, w.z - c.z) / 50, 0.15, 1.3)); break;
     case 'harvested': {
-      sound.harvest();
+      sound.harvest(); cat.lick();
       const p = sim.plants.findIndex((q, i) => q.taken && world.plants[i].visible);
       if (p >= 0) {
         world.plants[p].visible = false;
@@ -146,20 +162,20 @@ function handle(e: GameEvent) {
           dust.emit({ x, y: y + 0.3 + Math.random() * 0.8, z, vx: Math.cos(a) * v, vy: 0.6 + Math.random() * 2.2, vz: Math.sin(a) * v, size: 0.05 + Math.random() * 0.09, life: 0.8 + Math.random() * 1.2, alpha: 1, color: 0xffb52e, g: -0.8, glow: 1 });
         }
       }
-      if (sim.catnip === RULES.goal) hud.toast('캣닢을 다 모았습니다. 분홍 빛기둥으로 가세요', 7);
+      if (sim.catnip === RULES.goal) hud.toast('이제 분홍 빛기둥으로 돌아갈 수 있습니다. 더 캐면 가방에 더 많이 넣습니다', 8);
       else once('dug', '캐는 소리도 벌레를 부릅니다. 바로 자리를 옮기세요');
       break;
     }
     case 'drink': {
-      sound.drink();
+      sound.drink(); cat.lick();
       sim.bowls.forEach((b, i) => { if (b.used) world.bowlWater[i].visible = false; });
       hud.toast('물을 마셨습니다', 2.5);
       break;
     }
     case 'needMore': hud.toast(`캣닢이 ${RULES.goal - sim.catnip}개 더 필요합니다`, 4); break;
     case 'edge': hud.toast('이 너머는 모래 폭풍입니다', 3); break;
-    case 'won': sound.win(); break;
-    case 'swallowed': case 'parched': sound.lose(); break;
+    case 'won': sound.win(); finish(); break;
+    case 'swallowed': case 'parched': sound.lose(); finish(); break;
   }
 }
 
@@ -267,9 +283,9 @@ function updateGame(dt: number) {
   let target: THREE.Vector3 | undefined;
   if (dist < 34 && w.state !== 'dive' && sim.phase === 'play') target = tmp.set(w.x, heightAt(w.x, w.z) + (w.state === 'breach' ? 9 : 0.5), w.z);
   else if (plant) target = tmp.set(plant.x, heightAt(plant.x, plant.z) + 0.6, plant.z);
-  const lying = sim.phase === 'won' ? endT > 1 : sim.cause === 'water';
+  const lying = sim.phase === 'won' && endT > 1;
   cat.update({
-    mode: lying ? 'loaf' : c.mode, dt, time, lookAt: target ? target.clone() : undefined,
+    mode: lying ? 'loaf' : sim.phase === 'play' ? c.mode : 'idle', flop: sim.cause === 'water', dt, time, lookAt: target ? target.clone() : undefined,
     speed: sim.phase === 'won' ? (endT < 1.2 ? 3 : 0) : sim.phase === 'lost' ? 0 : c.speed, sleepy: sim.phase === 'won' ? endT > 3 : sim.cause === 'water',
   });
 
@@ -330,14 +346,16 @@ function updateGame(dt: number) {
   if (playing && sim.phase === 'play') hud.update(sim, yaw, near, dt);
 
   if (playing && sim.phase !== 'play' && endT > (sim.phase === 'won' ? 4.4 : w.caught ? 3.3 : 2.2)) {
-    screen = 'end'; document.exitPointerLock?.(); hud.show(false); hud.end(sim, begin);
+    screen = 'end'; document.exitPointerLock?.(); hud.show(false); hud.end(sim, save, kept, stored, openBag, begin);
   }
 }
 
 // ── 루프 ──
 let last = performance.now(), slow = 0, frames = 0;
 const shadowFocus = new THREE.Vector3();
-function frame(dt: number) {
+function frame(step: number) {
+  // 로딩이 길면 첫 프레임의 시각이 시작 시각보다 앞설 수 있다. 음수 시간은 움직임 계산을 폭주시킨다.
+  const dt = clamp(step, 0, 0.05);
   if (screen !== 'pause') {
     time += dt;
     if (screen === 'title') updateTitle(dt); else updateGame(dt);
@@ -358,9 +376,9 @@ function loop(now: number) {
   const raw = (now - last) / 1000; last = now;
   // 느린 컴퓨터에서는 해상도를 낮춘다
   if (raw < 0.25 && ++frames > 90) { slow = slow * 0.97 + raw * 0.03; if (slow > 0.021 && budget > 6e5) { budget *= 0.7; slow = 0; frames = 0; resize(); } }
-  frame(Math.min(raw, 0.05));
+  frame(raw);
 }
 
-hud.title(begin);
-if (import.meta.env.DEV) Object.assign(window, { __dune: { world, cat, bloom, composer, dust, get sim() { return sim; }, get screen() { return screen; }, frame, cam, renderer, view: (y: number, p: number, z: number) => { yaw = y; pitch = p; zoom = z; looked = 99; } } });
+toTitle();
+if (import.meta.env.DEV) Object.assign(window, { __dune: { world, cat, bloom, composer, dust, get save() { return save; }, get sim() { return sim; }, get screen() { return screen; }, frame, cam, renderer, view: (y: number, p: number, z: number) => { yaw = y; pitch = p; zoom = z; looked = 99; } } });
 requestAnimationFrame(loop);

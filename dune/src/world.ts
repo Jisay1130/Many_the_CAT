@@ -6,7 +6,7 @@ import {
 } from './terrain';
 
 export const SUN_DIR = new THREE.Vector3(-0.62, 0.36, -0.7).normalize();
-export const PINK = 0xe8709c;
+export const PINK = 0xe85ba4;
 const PULSES = 6;
 
 // 노이즈는 미리 구운 텍스처에서 읽는다 (R: 값 노이즈, G: 4옥타브 fbm, 64칸마다 반복)

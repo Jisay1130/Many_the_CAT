@@ -78,42 +78,56 @@ for (let i = 0; i < TAIL_N; i++)
 // 앞왼, 앞오, 뒤왼, 뒤오 — 각각 위, 아래, 발
 for (const [front, sx] of [[1, 1], [1, -1], [0, 1], [0, -1]]) {
   const b = JOINTS.length;
-  if (front) JOINTS.push({ p: [sx * 0.115, 0.42, 0.25], parent: B.chest }, { p: [sx * 0.118, 0.22, 0.235], parent: b }, { p: [sx * 0.118, 0.055, 0.26], parent: b + 1 });
-  else JOINTS.push({ p: [sx * 0.125, 0.42, -0.28], parent: B.hips }, { p: [sx * 0.14, 0.21, -0.33], parent: b }, { p: [sx * 0.13, 0.055, -0.27], parent: b + 1 });
+  if (front) JOINTS.push({ p: [sx * 0.125, 0.42, 0.25], parent: B.chest }, { p: [sx * 0.13, 0.22, 0.24], parent: b }, { p: [sx * 0.13, 0.055, 0.265], parent: b + 1 });
+  else JOINTS.push({ p: [sx * 0.14, 0.42, -0.28], parent: B.hips }, { p: [sx * 0.155, 0.21, -0.33], parent: b }, { p: [sx * 0.15, 0.055, -0.27], parent: b + 1 });
 }
 const legBone = (l: number, seg: number) => B.leg + l * 3 + seg;
 
 function bodyPrims(): Prim[] {
   const P: Prim[] = [
-    { a: [0, 0.47, -0.27], b: [0, 0.47, -0.12], ra: 0.205, rb: 0.205, bone: B.hips },
-    { a: [0, 0.47, -0.1], b: [0, 0.47, 0.08], ra: 0.21, rb: 0.2, bone: B.spine },
-    { a: [0, 0.47, 0.12], b: [0, 0.49, 0.24], ra: 0.195, rb: 0.175, bone: B.chest },
-    { a: [0, 0.54, 0.27], b: [0, 0.68, 0.4], ra: 0.15, rb: 0.125, bone: B.neck },
+    { a: [0, 0.455, -0.29], b: [0, 0.455, -0.14], ra: 0.235, rb: 0.248, bone: B.hips },
+    { a: [0, 0.45, -0.1], b: [0, 0.45, 0.06], ra: 0.25, rb: 0.24, bone: B.spine },
+    { a: [0, 0.455, 0.12], b: [0, 0.47, 0.25], ra: 0.232, rb: 0.205, bone: B.chest },
+    { a: [0, 0.52, 0.27], b: [0, 0.68, 0.4], ra: 0.195, rb: 0.155, bone: B.neck },
   ];
   for (let i = 0; i < TAIL_N; i++) {
     const a = JOINTS[B.tail + i].p;
-    P.push({ a, b: [0, a[1] + 0.012, a[2] - 0.115], ra: 0.05 - i * 0.002, rb: 0.048 - i * 0.002, bone: B.tail + i });
+    P.push({ a, b: [0, a[1] + 0.012, a[2] - 0.115], ra: 0.055 - i * 0.001, rb: 0.054 - i * 0.001, bone: B.tail + i });
   }
   for (let l = 0; l < 4; l++) {
     const [u, m, f] = [0, 1, 2].map((s) => JOINTS[legBone(l, s)].p), front = l < 2;
-    P.push({ a: u, b: m, ra: front ? 0.088 : 0.125, rb: front ? 0.058 : 0.064, bone: legBone(l, 0) });
-    P.push({ a: m, b: f, ra: front ? 0.056 : 0.056, rb: 0.048, bone: legBone(l, 1) });
-    P.push({ a: [f[0], 0.05, f[2]], b: [f[0], 0.045, f[2] + 0.06], ra: 0.055, rb: 0.053, bone: legBone(l, 2) });
+    P.push({ a: u, b: m, ra: front ? 0.088 : 0.125, rb: front ? 0.064 : 0.07, bone: legBone(l, 0) });
+    P.push({ a: m, b: f, ra: 0.061, rb: 0.055, bone: legBone(l, 1) });
+    P.push({ a: [f[0], 0.05, f[2]], b: [f[0], 0.045, f[2] + 0.06], ra: 0.062, rb: 0.06, bone: legBone(l, 2) });
   }
   return P;
 }
 
-const BLACK = new THREE.Color(0x17141a), WHITE = new THREE.Color(0xf6efe6), SKIN = new THREE.Color(0xe79a96);
+const BLACK = new THREE.Color(0x17141a), WHITE = new THREE.Color(0xf6efe6), SKIN = new THREE.Color(0xeab4ab);
 
-/** 사진 속 매니의 무늬: 검은 등과 꼬리, 흰 가슴과 발, 어깨의 흰 줄 */
+const segDist = (px: number, pz: number, a: number[], b: number[]) => {
+  const vx = b[0] - a[0], vz = b[1] - a[1], t = clamp(((px - a[0]) * vx + (pz - a[1]) * vz) / (vx * vx + vz * vz), 0, 1);
+  return Math.hypot(px - a[0] - vx * t, pz - a[1] - vz * t);
+};
+/** 오른쪽 등의 흰 줄. 어깨에서 뒤로 가다가 끝이 바깥으로 꺾인다 (x, z) */
+const HOOK = [[-0.05, 0.2], [-0.075, 0.04], [-0.095, -0.12], [-0.165, -0.165]];
+
+/**
+ * 사진 속 매니의 무늬: 목과 어깨는 빙 둘러 희고, 어깨 뒤부터 검은 안장이 얹혀 있다.
+ * 왼쪽 뒷다리는 엉덩이까지 희고 오른쪽은 허벅지까지 검다. 꼬리는 모두 검다.
+ */
 function bodyBlack(x: number, y: number, z: number): number {
-  if (z < -0.42) return smoothstep(0.3, 0.36, y);
-  const w = (noise2(z * 9 + 4, x * 7 + 2) - 0.5) * 0.1;
-  const line = lerp(0.33, 0.53, smoothstep(0.02, 0.27, z)) + w;
-  let b = smoothstep(line - 0.012, line + 0.012, y);
-  const streak = Math.abs(z - 0.12 - (0.62 - y) * 0.35 - (x > 0 ? 0.03 : -0.01));
-  b *= 1 - (1 - smoothstep(0.012, 0.026, streak + (noise2(x * 20, y * 20) - 0.5) * 0.02)) * smoothstep(-0.12, 0.0, x);
-  if (z > 0.27) b *= smoothstep(0.02, 0.05, y - 0.6 - (z - 0.3) * 0.5 + w);
+  if (z < -0.47) return 1;
+  const tuft = (noise2(x * 24 + 3, z * 24 + y * 17) - 0.5) * 0.05, slow = (noise2(z * 7 + 4, x * 6 + 2) - 0.5) * 0.07;
+  const front = lerp(0.02, 0.13, smoothstep(0.32, 0.66, y)) + slow + tuft;
+  const hind = smoothstep(-0.12, -0.24, z);
+  const low = lerp(0.36, x > 0 ? 0.47 : 0.29, hind) + slow + tuft;
+  let b = (1 - smoothstep(front - 0.012, front + 0.012, z)) * smoothstep(low - 0.012, low + 0.012, y);
+  if (y > 0.45) {
+    let d = 1;
+    for (let i = 0; i < 3; i++) d = Math.min(d, segDist(x, z, HOOK[i], HOOK[i + 1]) + i * 0.006);
+    b *= smoothstep(0.022, 0.036, d + tuft * 0.5);
+  }
   return b;
 }
 
@@ -125,8 +139,8 @@ function headSdf() {
   };
   return (x0: number, y: number, z: number) => {
     const x = Math.abs(x0);
-    let d = S(x, y, z, 0, 0.01, -0.01, 0.2, 0.172, 0.178);
-    d = smin(d, S(x, y, z, 0.085, -0.055, 0.075, 0.098, 0.088, 0.09), 0.06);
+    let d = S(x, y, z, 0, 0.005, -0.015, 0.205, 0.163, 0.178);
+    d = smin(d, S(x, y, z, 0.1, -0.06, 0.055, 0.113, 0.1, 0.105), 0.07);
     d = smin(d, S(x, y, z, 0.034, -0.062, 0.168, 0.05, 0.042, 0.046), 0.035);
     d = smin(d, S(x, y, z, 0, -0.1, 0.14, 0.05, 0.036, 0.045), 0.03);
     d = smin(d, S(x, y, z, 0, 0.0, 0.15, 0.036, 0.06, 0.055), 0.05);
@@ -134,7 +148,7 @@ function headSdf() {
     d = -smin(-d, S(x, y, z, 0.083, 0.02, 0.19, 0.036, 0.031, 0.05), 0.016);
     // 귀: 납작한 원뿔을 앞쪽에서 파낸다
     const ear = (r0: number, r1: number, dz: number, up: number) => {
-      const ax = 0.112, ay = 0.105, bx = 0.17, by = 0.252 + up;
+      const ax = 0.122, ay = 0.095, bx = 0.198, by = 0.238 + up;
       const vx = bx - ax, vy = by - ay, t = clamp(((x - ax) * vx + (y - ay) * vy) / (vx * vx + vy * vy), 0, 1);
       return len(x - ax - vx * t, y - ay - vy * t, (z + 0.02 - dz) * 1.9) - lerp(r0, r1, t);
     };
@@ -143,23 +157,21 @@ function headSdf() {
   };
 }
 
-/** 0=흰색 1=검정 2=분홍 귀 속살 */
+/** [검정 비율, 귀 속살 비율]. 검은 모자는 눈 위에서 끝나고, 바깥쪽만 눈썹처럼 내려온다. */
 function headColor(x0: number, y: number, z: number, nz: number): [number, number] {
-  const x = Math.abs(x0);
-  const ear = y > 0.135 && x > 0.05 + (y - 0.135) * 0.2;
-  const w = (noise2(x0 * 26 + 5, y * 26) - 0.5) * 0.03;
-  if (ear) {
-    const t = clamp((y - 0.105) / 0.16, 0, 1), cx = 0.112 + t * 0.058;
-    if (nz > 0.25 && z > -0.045 && Math.abs(x - cx) < 0.082 * (1 - t) + 0.016 && y > 0.15) {
-      const inner = smoothstep(0.066 * (1 - t) + 0.004, 0.05 * (1 - t), Math.abs(x - cx));
-      return [0, inner];
-    }
+  const x = Math.abs(x0), w = (noise2(x0 * 34 + 5, y * 22 + z * 18) - 0.5) * 0.034;
+  const t = clamp((y - 0.095) / 0.145, 0, 1), cx = 0.122 + t * 0.076;
+  if (y > 0.135 && x > 0.06 + (y - 0.135) * 0.2) {
+    if (nz > 0.2 && z > -0.045 && Math.abs(x - cx) < 0.084 * (1 - t) + 0.018)
+      return [0, smoothstep(0.066 * (1 - t) + 0.004, 0.044 * (1 - t), Math.abs(x - cx))];
     return [1, 0];
   }
-  const blaze = lerp(0.082, 0.0, smoothstep(-0.005, 0.165, y)) + w; // 이마의 흰 역V자
-  const front = smoothstep(-0.02, 0.05, z);
-  const low = lerp(-0.055, x > 0.12 ? -0.004 : 0.03, front) + w; // 검은 모자의 아래 경계
-  return [smoothstep(low - 0.007, low + 0.007, y) * (1 - (1 - smoothstep(blaze - 0.006, blaze + 0.006, x)) * front), 0];
+  const front = smoothstep(-0.03, 0.06, z);
+  const brow = lerp(0.082, 0.034, smoothstep(0.11, 0.165, x)); // 눈썹선
+  const low = lerp(-0.075, brow, front) + w;
+  const blaze = lerp(0.05, 0, smoothstep(0.055, 0.135, y)) + w * 0.5; // 이마의 짧은 흰 V
+  const v = (1 - smoothstep(blaze - 0.008, blaze + 0.008, x)) * front * (y < 0.14 ? 1 : 0);
+  return [smoothstep(low - 0.009, low + 0.009, y) * (1 - v), 0];
 }
 
 const SHELLS = 14;
@@ -207,7 +219,7 @@ function eyeTexture() {
   const x = c.getContext('2d')!;
   x.fillStyle = '#0b0a08'; x.fillRect(0, 0, 256, 256);
   const g = x.createRadialGradient(128, 128, 40, 128, 128, 112);
-  g.addColorStop(0, '#d9dc7a'); g.addColorStop(0.55, '#a9b84e'); g.addColorStop(0.88, '#66792f'); g.addColorStop(1, '#14170a');
+  g.addColorStop(0, '#c9cf86'); g.addColorStop(0.62, '#a3b06a'); g.addColorStop(0.9, '#5f7040'); g.addColorStop(1, '#14170a');
   x.fillStyle = g; x.beginPath(); x.arc(128, 128, 112, 0, 7); x.fill();
   x.globalAlpha = 0.25;
   for (let i = 0; i < 90; i++) {
@@ -215,7 +227,7 @@ function eyeTexture() {
     x.beginPath(); x.moveTo(128 + Math.cos(a) * 52, 128 + Math.sin(a) * 52); x.lineTo(128 + Math.cos(a) * 104, 128 + Math.sin(a) * 104); x.stroke();
   }
   x.globalAlpha = 1;
-  x.fillStyle = '#050406'; x.beginPath(); x.ellipse(128, 128, 70, 77, 0, 0, 7); x.fill();
+  x.fillStyle = '#050406'; x.beginPath(); x.ellipse(128, 128, 82, 84, 0, 0, 7); x.fill();
   x.fillStyle = 'rgba(255,255,255,.96)'; x.beginPath(); x.arc(98, 88, 19, 0, 7); x.fill();
   x.fillStyle = 'rgba(255,255,255,.5)'; x.beginPath(); x.arc(158, 164, 9, 0, 7); x.fill();
   const t = new THREE.CanvasTexture(c);
@@ -223,7 +235,7 @@ function eyeTexture() {
   return t;
 }
 
-export interface CatPose { mode: Mode; speed: number; time: number; dt: number; lookAt?: THREE.Vector3; sleepy?: boolean }
+export interface CatPose { mode: Mode; speed: number; time: number; dt: number; lookAt?: THREE.Vector3; sleepy?: boolean; flop?: boolean }
 
 export class Cat {
   readonly root = new THREE.Group();
@@ -232,11 +244,17 @@ export class Cat {
   private bones: THREE.Bone[] = [];
   private rest: THREE.Vector3[] = [];
   private head = new THREE.Group();
-  private eyes: THREE.Mesh[] = [];
+  private lids: THREE.Group[] = [];
+  private maw = new THREE.Group();
+  private tongue!: THREE.Mesh;
+  private meowT = 9;
+  private lickT = 9;
   private phase = 0;
-  private w = { loaf: 0, run: 0, walk: 0, dig: 0 };
+  private w = { loaf: 0, run: 0, walk: 0, dig: 0, flop: 0 };
   private blink = 2;
   private scarf: { mesh: THREE.Mesh; pts: THREE.Vector3[] };
+  private loop!: THREE.Mesh;
+  private wearing = false;
   private feet = [false, false, false, false];
   private twitch = 0;
 
@@ -255,10 +273,15 @@ export class Cat {
       for (const p of limbs) d = smin(d, capsule(x, y, z, p), 0.045);
       return d;
     };
-    const g = surfaceNets(sdf, [-0.34, -0.05, -1.22], [0.34, 0.86, 0.6], 0.0175);
+    const g = surfaceNets(sdf, [-0.36, -0.05, -1.24], [0.36, 0.92, 0.64], 0.0175);
+    const paws = [0, 1, 2, 3].map((l) => JOINTS[legBone(l, 2)].p);
+    const bean = (x: number, y: number, z: number) => y < 0.012 && paws.some((p) => {
+      const dx = x - p[0], dz = z - p[2] - 0.02;
+      return Math.hypot(dx, dz) < 0.026 || [-0.03, 0, 0.03].some((o) => Math.hypot(dx - o, dz - 0.05 + Math.abs(o) * 0.4) < 0.013);
+    });
     paint(g, (x, y, z) => ({
-      c: WHITE.clone().lerp(BLACK, bodyBlack(x, y, z)),
-      fur: y < 0.12 ? 0.3 : lerp(0.45, 1, smoothstep(0.12, 0.4, y)),
+      c: bean(x, y, z) ? SKIN : WHITE.clone().lerp(BLACK, bodyBlack(x, y, z)),
+      fur: bean(x, y, z) ? 0 : y < 0.12 ? 0.3 : lerp(0.45, 1, smoothstep(0.12, 0.4, y)),
     }));
     const p = g.attributes.position, si = new Uint16Array(p.count * 4), sw = new Float32Array(p.count * 4);
     for (let i = 0; i < p.count; i++) {
@@ -298,9 +321,9 @@ export class Cat {
       const [b, pink] = headColor(x, y, z, nz);
       const eye = z > 0.08 ? Math.hypot(Math.abs(x) - 0.083, y - 0.021) : 1;
       const c = WHITE.clone().lerp(BLACK, b).lerp(SKIN, pink * 0.85);
-      if (eye < 0.05) c.lerp(new THREE.Color(0x1a1412), 1 - smoothstep(0.038, 0.046, eye));
+      if (eye < 0.05) c.lerp(new THREE.Color(0x1a1412), 1 - smoothstep(0.034, 0.041, eye));
       const muzzle = smoothstep(0.13, 0.19, z) * smoothstep(0.05, -0.02, y);
-      return { c, fur: eye < 0.041 || len(x, y + 0.033, (z - 0.205) * 0.6) < 0.024 ? 0 : pink > 0.3 ? 0.2 : y > 0.15 ? 0.35 : lerp(1, 0.22, Math.max(muzzle, smoothstep(0.1, 0.16, z) * 0.6)) };
+      return { c, fur: eye < 0.037 || len(x, y + 0.033, (z - 0.205) * 0.6) < 0.024 ? 0 : pink > 0.3 ? 0.2 : y > 0.15 ? 0.35 : lerp(1, 0.22, Math.max(muzzle, smoothstep(0.1, 0.16, z) * 0.6)) };
     });
     for (let s = 0; s <= SHELLS; s++) {
       const m = new THREE.Mesh(g, furMaterial(s, 0.025, 0.0037));
@@ -308,6 +331,10 @@ export class Cat {
       H.add(m);
     }
     const eyeMat = new THREE.MeshPhysicalMaterial({ map: eyeTexture(), roughness: 0.3, clearcoat: 0.25, clearcoatRoughness: 0.2, emissive: 0xffffff, emissiveMap: eyeTexture(), emissiveIntensity: 0.16 });
+    const lidGeo = new THREE.SphereGeometry(0.0455, 40, 20, 0, Math.PI * 2, 0, 1.31);
+    paint(lidGeo, () => ({ c: WHITE, fur: 0.32 }));
+    const lidMats = [0, 3, 6, 9, 12].map((i) => furMaterial(i, 0.025, 0.0037));
+    const rimMat = new THREE.MeshStandardMaterial({ color: 0x2a1f1d, roughness: 0.8 });
     for (const s of [1, -1]) {
       const geo = new THREE.SphereGeometry(0.043, 32, 24);
       const p = geo.attributes.position, uv = geo.attributes.uv;
@@ -316,15 +343,25 @@ export class Cat {
         uv.setXY(i, 0.5 + p.getX(i) / 0.08 * back, 0.5 + p.getY(i) / 0.08 * back);
       }
       const e = new THREE.Mesh(geo, eyeMat);
-      e.position.set(s * 0.081, 0.021, 0.128);
+      e.position.set(s * 0.081, 0.021, 0.131);
+      e.scale.z = 0.72;
       e.rotation.set(-0.05, s * 0.3, 0);
-      H.add(e); this.eyes.push(e);
+      H.add(e);
+      // 윗눈꺼풀. 바깥이 처져서 시무룩해 보인다
+      const lid = new THREE.Group();
+      for (const m of lidMats) lid.add(new THREE.Mesh(lidGeo, m));
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.0452, 0.0024, 8, 36).rotateX(Math.PI / 2), rimMat);
+      rim.position.y = 0.0465 * Math.cos(1.31);
+      lid.add(rim);
+      const tilt = new THREE.Group();
+      tilt.position.copy(e.position); tilt.rotation.set(0, s * 0.3, -s * 0.24, 'YZX'); tilt.scale.z = 0.76;
+      tilt.add(lid); H.add(tilt); this.lids.push(lid);
     }
     const noseShape = new THREE.Shape();
     noseShape.moveTo(-0.02, 0.011); noseShape.quadraticCurveTo(0, 0.017, 0.02, 0.011);
     noseShape.quadraticCurveTo(0.017, -0.004, 0, -0.014); noseShape.quadraticCurveTo(-0.017, -0.004, -0.02, 0.011);
     const nose = new THREE.Mesh(new THREE.ExtrudeGeometry(noseShape, { depth: 0.006, bevelSize: 0.005, bevelThickness: 0.006, bevelSegments: 4, curveSegments: 12 }),
-      new THREE.MeshPhysicalMaterial({ color: 0xec8f94, roughness: 0.38, clearcoat: 0.4 }));
+      new THREE.MeshPhysicalMaterial({ color: 0xe59a9c, roughness: 0.45, clearcoat: 0.3 }));
     nose.position.set(0, -0.032, 0.206); nose.rotation.x = -0.2;
     H.add(nose);
     const dark = new THREE.MeshStandardMaterial({ color: 0x8a5a55, roughness: 1 });
@@ -332,6 +369,19 @@ export class Cat {
       new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), 14, r, 5), mat));
     for (const s of [1, -1])
       line([[0, -0.045, 0.216], [0, -0.066, 0.214], [s * 0.017, -0.082, 0.211], [s * 0.042, -0.077, 0.203]], 0.0024, dark);
+    const inside = new THREE.Mesh(new THREE.SphereGeometry(0.03, 20, 14).scale(1, 1.05, 0.5), new THREE.MeshStandardMaterial({ color: 0x4a1218, roughness: 0.6 }));
+    const pink = new THREE.MeshStandardMaterial({ color: 0xe0707a, roughness: 0.45 });
+    const lower = new THREE.Mesh(new THREE.SphereGeometry(0.02, 16, 10).scale(1, 0.7, 0.5), pink);
+    inside.position.y = -0.026; lower.position.set(0, -0.043, 0.008);
+    this.maw.add(inside, lower);
+    const fang = new THREE.MeshStandardMaterial({ color: 0xfff8ec, roughness: 0.35 });
+    for (const s of [1, -1]) {
+      const f = new THREE.Mesh(new THREE.ConeGeometry(0.0042, 0.016, 8).rotateX(Math.PI), fang);
+      f.position.set(s * 0.016, -0.012, 0.014); this.maw.add(f);
+    }
+    this.maw.position.set(0, -0.07, 0.205); H.add(this.maw);
+    this.tongue = new THREE.Mesh(new THREE.SphereGeometry(0.021, 20, 14).scale(0.85, 1.35, 0.42), pink);
+    H.add(this.tongue);
     const wm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, emissive: 0x554a40 });
     for (const s of [1, -1]) for (let i = 0; i < 5; i++)
       line([[s * 0.055, -0.052 - i * 0.007, 0.196], [s * 0.15, -0.03 - i * 0.021, 0.22], [s * (0.27 - i * 0.012), -0.02 - i * 0.042, 0.18]], 0.0013, wm);
@@ -339,17 +389,20 @@ export class Cat {
 
   private buildScarf() {
     const mat = new THREE.MeshStandardMaterial({ color: PINK, roughness: 0.8, side: THREE.DoubleSide });
-    const ring = new THREE.TorusGeometry(0.143, 0.036, 12, 40);
+    const ring = new THREE.TorusGeometry(0.172, 0.034, 28, 120);
     const p = ring.attributes.position;
     for (let i = 0; i < p.count; i++) {
       const a = Math.atan2(p.getY(i), p.getX(i));
-      p.setZ(i, p.getZ(i) * 1.5 + Math.sin(a * 6) * 0.007);
+      const rr = Math.hypot(p.getX(i), p.getY(i)), th = Math.atan2(p.getZ(i), rr - 0.172);
+      const f = 1 + 0.17 * Math.sin(th * 5 + a * 2.5) + 0.1 * Math.sin(a * 9 + th * 2), q = 0.172 + (rr - 0.172) * f * 0.75;
+      p.setXYZ(i, Math.cos(a) * q, Math.sin(a) * q, p.getZ(i) * f * 1.45 + Math.sin(a * 3) * 0.008);
     }
     ring.computeVertexNormals();
     const loop = new THREE.Mesh(ring, mat);
     loop.position.set(0, 0.035, 0.035); loop.rotation.x = -0.85;
     loop.castShadow = true;
     this.bones[B.neck].add(loop);
+    this.loop = loop;
     const N = 10, g = new THREE.PlaneGeometry(1, 1, 2, N - 1);
     const mesh = new THREE.Mesh(g, mat);
     mesh.castShadow = true; mesh.frustumCulled = false;
@@ -359,14 +412,18 @@ export class Cat {
   /** 스카프 자락은 월드 좌표로 움직이므로 씬에 직접 넣는다. */
   addTo(scene: THREE.Object3D) { scene.add(this.root, this.scarf.mesh); }
 
-  setVisible(v: boolean) { this.root.visible = v; this.scarf.mesh.visible = v; }
+  setVisible(v: boolean) { this.root.visible = v; this.scarf.mesh.visible = v && this.wearing; }
+  setScarf(on: boolean) { this.wearing = on; this.loop.visible = on; this.scarf.mesh.visible = on && this.root.visible; }
+  meow() { this.meowT = 0; }
+  lick() { this.lickT = 0; }
 
   headWorld(out: THREE.Vector3) { return this.head.getWorldPosition(out); }
 
-  update({ mode, speed, time: t, dt, lookAt, sleepy }: CatPose) {
+  update({ mode, speed, time: t, dt, lookAt, sleepy, flop }: CatPose) {
     const W = this.w, k = (r: number) => 1 - Math.exp(-dt * r);
     W.loaf += ((mode === 'loaf' ? 1 : 0) - W.loaf) * k(7);
     W.dig += ((mode === 'harvest' ? 1 : 0) - W.dig) * k(9);
+    W.flop += ((flop ? 1 : 0) - W.flop) * k(5);
     W.run += (clamp((speed - 4) / 4, 0, 1) - W.run) * k(8);
     W.walk += (clamp(speed / 2.4, 0, 1) - W.walk) * k(10);
     const run = W.run, walk = W.walk, loaf = W.loaf, up = 1 - loaf;
@@ -377,12 +434,12 @@ export class Cat {
     // 몸통: 살금살금 걸을 때는 낮게, 달릴 때는 등을 접었다 편다
     const crouch = walk * (1 - run) * 0.055;
     const gallop = Math.sin(ph) * run;
-    b[B.hips].position.y = R[B.hips].y - crouch - loaf * 0.3 + Math.abs(Math.sin(ph)) * run * 0.09 + Math.sin(ph * 2) * 0.008 * walk + breath * 0.5;
-    b[B.hips].rotation.set(gallop * 0.24 - W.dig * 0.16, Math.sin(ph) * 0.05 * walk * (1 - run), Math.sin(ph) * 0.04 * walk * (1 - run));
+    b[B.hips].position.y = R[B.hips].y - crouch - loaf * 0.225 - W.flop * 0.2 + Math.abs(Math.sin(ph)) * run * 0.09 + Math.sin(ph * 2) * 0.008 * walk + breath * 0.5;
+    b[B.hips].rotation.set(gallop * 0.24 - W.dig * 0.16, Math.sin(ph) * 0.05 * walk * (1 - run), Math.sin(ph) * 0.04 * walk * (1 - run) + W.flop * 2.7);
     b[B.spine].rotation.set(-gallop * 0.34 + loaf * 0.05, -Math.sin(ph) * 0.05 * walk, 0);
     b[B.spine].scale.setScalar(1 + breath * 1.6);
-    b[B.chest].rotation.set(gallop * 0.22 + W.dig * 0.34, -Math.sin(ph) * 0.06 * walk, 0);
-    const down = walk * (1 - run) * 0.16 + W.dig * 0.55;
+    b[B.chest].rotation.set(gallop * 0.22 + W.dig * 0.2, -Math.sin(ph) * 0.06 * walk, 0);
+    const down = walk * (1 - run) * 0.16 + W.dig * 0.32;
     b[B.neck].rotation.set(down - gallop * 0.12 - loaf * 0.1, 0, 0);
 
     // 다리
@@ -390,12 +447,12 @@ export class Cat {
     for (let l = 0; l < 4; l++) {
       const front = l < 2, p = ph + lerp(off[l], gal[l], run > 0.5 ? 1 : 0);
       const amp = walk * lerp(0.42, 0.95, run), sw = Math.sin(p), lift = Math.max(0, Math.cos(p));
-      const digS = front ? W.dig * Math.sin(t * 17 + (l ? Math.PI : 0)) : 0;
+      const punch = l === 0 ? W.dig * Math.pow(Math.max(0, Math.sin(t * 11)), 0.6) : 0; // 왼발 냥펀치
       const bend = lift * walk * lerp(0.75, 1.15, run) + crouch * 5;
       const s = lerp(1, front ? 0.62 : 0.3, loaf);
       const [u, m, f] = [0, 1, 2].map((q) => b[legBone(l, q)]);
-      u.rotation.set(-sw * amp * up - W.dig * (front ? 0.5 : 0) - digS * 0.35 + (front ? 0.35 : 0) * loaf + (front ? 0.3 : -0.4) * bend * up, 0, 0);
-      m.rotation.set((front ? -0.85 : 0.9) * bend * up + digS * 0.4 + (front ? -1.75 : 0.5) * loaf, 0, 0);
+      u.rotation.set(-sw * amp * up - W.dig * (front ? 0.3 : 0) - punch * 1.25 - W.flop * (front ? 0.9 : -0.5) * (1 + Math.sin(t * 2 + l) * 0.2) + (front ? 0.35 : 0) * loaf + (front ? 0.3 : -0.4) * bend * up, 0, 0);
+      m.rotation.set((front ? -0.85 : 0.9) * bend * up + punch * 0.5 + (front ? -1.75 : 0.5) * loaf, 0, 0);
       f.rotation.set(sw * amp * 0.5 * up + (front ? 0.45 : -0.5) * bend * up + loaf * (front ? 1.4 : 0), 0, (front ? (l ? 0.5 : -0.5) : 0) * loaf);
       u.scale.setScalar(s);
       const planted = lift <= 0.02 && walk > 0.25;
@@ -426,8 +483,17 @@ export class Cat {
     H.rotation.z += (Math.sin(t * 0.27) * 0.07 * (1 - walk) - H.rotation.z) * k(4);
     this.blink -= dt;
     if (this.blink < -0.16) this.blink = 1.6 + Math.random() * 4;
-    const lid = sleepy ? 0.12 : this.blink < 0 ? 0.08 : 1;
-    for (const e of this.eyes) e.scale.y += (lid - e.scale.y) * k(28);
+    this.meowT += dt; this.lickT += dt;
+    const open = clamp(Math.sin(clamp(this.meowT / 0.75, 0, 1) * Math.PI) * 1.5, 0, 1);
+    const lick = this.lickT < 1.3 ? Math.abs(Math.sin((this.lickT / 1.3) * Math.PI * 2)) : 0;
+    // 눈꺼풀 각도: 뜬 눈 -0.42, 감은 눈 0.95
+    const lid = sleepy || this.blink < 0 ? 0.95 : lerp(-0.42, -0.62, Math.max(open, run)) + loaf * 0.24;
+    for (const l of this.lids) l.rotation.x += (lid - l.rotation.x) * k(26);
+    this.maw.scale.set(1, Math.max(0.001, open), 1);
+    this.maw.visible = open > 0.03;
+    this.tongue.visible = lick > 0.05;
+    this.tongue.position.set(Math.sin(this.lickT * 9) * 0.014, lerp(-0.088, -0.052, lick), 0.214);
+    this.tongue.scale.set(1, lerp(0.4, 1.25, lick), 1);
   }
 
   /** 루트 위치를 정한 뒤 호출: 스카프 자락 물리 */
@@ -435,7 +501,7 @@ export class Cat {
     const { mesh, pts } = this.scarf;
     this.root.updateMatrixWorld(true);
     const s = this.root.scale.x;
-    const anchor = this.bones[B.neck].localToWorld(new THREE.Vector3(0.09, 0.09, -0.09));
+    const anchor = this.bones[B.neck].localToWorld(new THREE.Vector3(0.12, 0.09, -0.12));
     if (pts[0].distanceTo(anchor) > 2) pts.forEach((p, i) => p.copy(anchor).add(new THREE.Vector3(i * 0.05, 0, -i * 0.03)));
     pts[0].copy(anchor);
     const seg = 0.066 * s, side = new THREE.Vector3(1, 0, 0).applyQuaternion(this.root.quaternion);

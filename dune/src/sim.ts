@@ -1,7 +1,8 @@
 // 게임 규칙. 화면, 소리, 입력 장치를 모르는 순수 로직이라 테스트에서 그대로 돌릴 수 있다.
 import {
-  BOWLS, PLANTS, PLAY_HALF, ROCKS, SHELTER, SHELTER_R, START, clamp, onRock,
+  BOWLS, PLANTS, PLAY_HALF, ROCKS, SHELTER, SHELTER_R, START, clamp, onRock, scatterPlants,
 } from './terrain';
+import type { Upgrades } from './save';
 
 /** 난이도는 여기 숫자만 바꾸면 된다. */
 export const RULES = {
@@ -22,14 +23,34 @@ export const RULES = {
   waterPlant: 10,
   waterBowl: 45,
   strikeRadius: 5.5,
-  telegraph: 1.9,
+  telegraph: 2.3,
   /** 공격 준비 중에도 소리가 나면 이 속도로 발밑을 따라온다 (달리기보다 빠르다) */
   telegraphChase: 11,
   breachTime: 3.8,
   meowRange: 26,
   meowCooldown: 12,
   meowLock: 7,
+  wormPace: 0.88,
 };
+export type Rules = typeof RULES;
+
+/** 탐험이 거듭될수록 벌레는 예민하고 빨라지며, 강화한 능력이 이를 상쇄한다. */
+export function rulesFor(stage: number, up: Upgrades): Rules {
+  const n = Math.min(stage - 1, 9), thirst = (1 + n * 0.05) * (1 - up.suit * 0.13);
+  return {
+    ...RULES,
+    noiseRun: RULES.noiseRun * (1 - up.paws * 0.14),
+    noiseHarvest: RULES.noiseHarvest * (1 + n * 0.02),
+    hearAt: RULES.hearAt - n * 1.2,
+    wormPace: RULES.wormPace + n * 0.05,
+    telegraph: RULES.telegraph - n * 0.1,
+    harvestTime: RULES.harvestTime * (1 - up.claws * 0.17),
+    waterIdle: RULES.waterIdle * thirst, waterSneak: RULES.waterSneak * thirst,
+    waterRun: RULES.waterRun * thirst, waterLoaf: RULES.waterLoaf * thirst,
+    meowRange: RULES.meowRange + up.voice * 5,
+    meowCooldown: RULES.meowCooldown - up.voice * 2,
+  };
+}
 
 export type Mode = 'idle' | 'sneak' | 'run' | 'loaf' | 'harvest';
 export type WormState = 'roam' | 'hunt' | 'telegraph' | 'breach' | 'dive';
@@ -46,6 +67,8 @@ export interface Input {
 export const NO_INPUT: Input = { mx: 0, mz: 0, run: false, loaf: false, harvest: false, meow: false };
 
 export interface Sim {
+  rules: Rules;
+  stage: number;
   phase: 'play' | 'won' | 'lost';
   cause: '' | 'worm' | 'water';
   time: number;
@@ -76,17 +99,21 @@ function rng(seed: number) {
   };
 }
 
-export function createSim(seed = 1): Sim {
+const NO_UPGRADES: Upgrades = { paws: 0, suit: 0, claws: 0, voice: 0 };
+
+export function createSim(seed = 1, stage = 1, up: Upgrades = NO_UPGRADES): Sim {
+  const rand = rng(seed), spots = stage > 1 ? scatterPlants(rand, PLANTS.length) : PLANTS;
   return {
+    rules: rulesFor(stage, up), stage,
     phase: 'play', cause: '', time: 0, noise: 0, water: 100, catnip: 0,
     cat: { x: START.x, z: START.z, heading: 2.4, speed: 0, mode: 'idle', onRock: true },
-    plants: PLANTS.map((p) => ({ ...p, progress: 0, taken: false })),
+    plants: spots.map((p) => ({ ...p, progress: 0, taken: false })),
     bowls: BOWLS.map((b) => ({ ...b, used: false })),
     worm: {
       x: -10, z: 95, heading: 0, speed: 7, state: 'roam', t: 0,
       tx: -20, tz: 80, lock: 0, dirX: 1, dirZ: 0, caught: false,
     },
-    meowCd: 0, events: [], rand: rng(seed), wasAtShelter: false, wasAtEdge: false,
+    meowCd: 0, events: [], rand, wasAtShelter: false, wasAtEdge: false,
   };
 }
 
@@ -128,7 +155,7 @@ function pickRoam(s: Sim) {
 }
 
 function stepCat(s: Sim, i: Input, dt: number) {
-  const c = s.cat, R = RULES;
+  const c = s.cat, R = s.rules;
   const len = Math.hypot(i.mx, i.mz);
   const plant = i.harvest ? nearestPlant(s, 2.4) : null;
   if (plant) c.mode = 'harvest';
@@ -190,7 +217,7 @@ function stepCat(s: Sim, i: Input, dt: number) {
 }
 
 function stepWorm(s: Sim, dt: number) {
-  const w = s.worm, c = s.cat, R = RULES;
+  const w = s.worm, c = s.cat, R = s.rules;
   w.t += dt;
   w.lock = Math.max(0, w.lock - dt);
 
@@ -201,7 +228,7 @@ function stepWorm(s: Sim, dt: number) {
       setTarget(s, c.x, c.z);
     }
     const dx = w.tx - w.x, dz = w.tz - w.z, d = Math.hypot(dx, dz);
-    const want = w.state === 'hunt' ? 12 + s.noise * 0.09 : 6.5;
+    const want = (w.state === 'hunt' ? 12 + s.noise * 0.09 : 6.5) * R.wormPace;
     w.speed += (want - w.speed) * Math.min(1, dt * 1.6);
     w.heading = turn(w.heading, Math.atan2(dx, dz), dt * (d < 16 ? 5 : 2.2));
     const v = Math.min(w.speed, d / Math.max(dt, 1e-4));

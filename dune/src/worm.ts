@@ -20,7 +20,7 @@ export class Worm {
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(RINGS * (SIDES + 1) * 3), 3));
     g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(RINGS * (SIDES + 1) * 3), 3));
     const col = new Float32Array(RINGS * (SIDES + 1) * 3), idx: number[] = [];
-    const a = new THREE.Color(0x55504f), b = new THREE.Color(0x1d1a1d), c = new THREE.Color();
+    const a = new THREE.Color(0x8b8c90), b = new THREE.Color(0x303036), c = new THREE.Color();
     for (let i = 0; i < RINGS; i++) for (let j = 0; j <= SIDES; j++) {
       const k = i * (SIDES + 1) + j;
       c.lerpColors(b, a, this.rib(i)).toArray(col, k * 3);
@@ -50,8 +50,8 @@ export class Worm {
 
   /** 머리는 +Y를 향한다 */
   private buildHead() {
-    const red = new THREE.MeshPhysicalMaterial({ color: 0xa3261f, roughness: 0.32, clearcoat: 0.7, clearcoatRoughness: 0.25, side: THREE.DoubleSide });
-    const chrome = new THREE.MeshStandardMaterial({ color: 0xd6cfc6, metalness: 1, roughness: 0.22 });
+    const red = new THREE.MeshPhysicalMaterial({ color: 0xe9e6e1, roughness: 0.3, clearcoat: 0.7, clearcoatRoughness: 0.25, side: THREE.DoubleSide });
+    const chrome = new THREE.MeshStandardMaterial({ color: 0x8d9095, metalness: 0.75, roughness: 0.34 });
     const v = (l: number[][]) => l.map(([x, y]) => new THREE.Vector2(x, y));
     const add = (geo: THREE.BufferGeometry, mat: THREE.Material, to: THREE.Object3D = this.head) => {
       const m = new THREE.Mesh(geo, mat); m.castShadow = true; to.add(m); return m;

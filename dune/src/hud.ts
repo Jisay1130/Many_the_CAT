@@ -1,4 +1,5 @@
 import { RULES, type Sim } from './sim';
+import { MAX_LEVEL, UPGRADES, nextCost, type Save, type UpgradeId } from './save';
 import { SHELTER, clamp } from './terrain';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -11,6 +12,9 @@ const CONTROLS = `<dl>
   <dt>마우스</dt><dd>둘러보기</dd>
 </dl>`;
 
+interface Button { label: string; go: () => void; quiet?: boolean }
+const clock = (t: number) => `${Math.floor(t / 60)}분 ${Math.floor(t % 60)}초`;
+
 export class Hud {
   private trace = $<HTMLCanvasElement>('trace').getContext('2d')!;
   private comp = $<HTMLCanvasElement>('compass').getContext('2d')!;
@@ -19,26 +23,51 @@ export class Hud {
   private toastT = 0;
   private hot = 0;
 
-  constructor() { $('nip').innerHTML = '<i></i>'.repeat(RULES.goal); }
+  constructor() { $('nip').innerHTML = '<i></i>'.repeat(RULES.goal) + '<span></span>'; }
 
-  menu(html: string, label: string, go: () => void) {
+  menu(html: string, buttons: Button[]) {
     const m = $('menu');
-    m.innerHTML = `${html}<button type="button">${label}</button>`;
-    m.hidden = false;
-    const b = m.querySelector('button')!;
-    b.onclick = () => { m.hidden = true; b.blur(); go(); };
-    b.focus();
+    m.innerHTML = `${html}<div class="buttons"></div>`;
+    m.hidden = false; m.scrollTop = 0;
+    const box = m.querySelector('.buttons')!;
+    buttons.forEach(({ label, go, quiet }) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = label; b.classList.toggle('quiet', !!quiet);
+      b.onclick = () => { b.blur(); m.hidden = true; go(); };
+      box.append(b);
+    });
+    box.querySelector('button')!.focus();
   }
-  title(go: () => void) {
-    this.menu(`<h1>매니의 듄</h1><p>모래벌레는 소리를 듣습니다. 다행히 매니는 고양이입니다. 황금 캣닢 ${RULES.goal}개를 모아 분홍 가방까지 살금살금 돌아가세요.</p>${CONTROLS}`, '사막으로 나가기', go);
+  title(save: Save, go: () => void, bag: () => void) {
+    const fresh = save.runs === 0;
+    this.menu(`<h1>매니의 듄</h1><p>모래벌레는 소리를 듣습니다. 다행히 매니는 고양이입니다. 황금 캣닢 ${RULES.goal}개를 모아 분홍 가방까지 살금살금 돌아가세요.</p>${CONTROLS}`,
+      fresh ? [{ label: '사막으로 나가기', go }] : [{ label: `${save.stage}번째 탐험 떠나기`, go }, { label: `가방 열기 (캣닢 ${save.nip}개)`, go: bag, quiet: true }]);
   }
-  pause(go: () => void) { this.menu(`<h2>잠깐 쉬는 중</h2>${CONTROLS}<p><kbd>M</kbd> 소리 켜고 끄기</p>`, '계속하기', go); }
-  end(s: Sim, go: () => void) {
-    const time = `${Math.floor(s.time / 60)}분 ${Math.floor(s.time % 60)}초`;
-    const rows = `<table><tr><td>걸린 시간</td><td>${time}</td></tr><tr><td>캣닢</td><td>${s.catnip}개</td></tr><tr><td>남은 물</td><td>${Math.ceil(s.water)}%</td></tr></table>`;
-    if (s.phase === 'won') this.menu(`<h2>매니, 가방에 도착</h2><p>캣닢 냄새가 밴 가방 안에서 매니는 곧 잠이 들었습니다.</p>${rows}`, '한 번 더 하기', go);
-    else if (s.cause === 'worm') this.menu(`<h2>청소기 벌레가 삼켰습니다</h2><p>벌레는 마지막으로 소리가 난 곳을 덮칩니다. 뛰거나 캔 다음에는 살금살금 자리를 옮기세요.</p>${rows}`, '다시 하기', go);
-    else this.menu(`<h2>목이 말라 쓰러졌습니다</h2><p>바위 위 물그릇을 찾아 보세요. 캣닢을 캐도 목을 조금 축일 수 있습니다.</p>${rows}`, '다시 하기', go);
+  pause(go: () => void, quit: () => void) {
+    this.menu(`<h2>잠깐 쉬는 중</h2>${CONTROLS}<p><kbd>M</kbd> 소리 켜고 끄기</p>`,
+      [{ label: '계속하기', go }, { label: '이번 탐험 포기하기', go: quit, quiet: true }]);
+  }
+  end(s: Sim, save: Save, kept: number, stored: boolean, bag: () => void, again: () => void) {
+    const [title, text] = s.phase === 'won' ? ['매니, 가방에 도착', '캣닢 냄새가 밴 가방 안에서 매니는 곧 잠이 들었습니다.']
+      : s.cause === 'worm' ? ['청소기 벌레가 삼켰습니다', '벌레는 마지막으로 소리가 난 곳을 덮칩니다. 뛰거나 캔 다음에는 살금살금 자리를 옮기세요.']
+      : ['목이 말라 쓰러졌습니다', '바위 위 물그릇을 찾아 보세요. 캣닢을 캐도 목을 조금 축일 수 있습니다.'];
+    const row = (k: string, v: string) => `<tr><td>${k}</td><td>${v}</td></tr>`;
+    this.menu(`<h2>${title}</h2><p>${text}</p><table>${row('걸린 시간', clock(s.time))}${save.best ? row('가장 빠른 기록', clock(save.best)) : ''}${row('캔 캣닢', `${s.catnip}개`)}${row('가방에 넣은 캣닢', `${kept}개`)}</table>${stored ? '' : '<p>이 브라우저에서는 진행 상황을 저장할 수 없습니다. 창을 닫으면 사라집니다.</p>'}`,
+      [{ label: `가방 열기 (캣닢 ${save.nip}개)`, go: bag }, { label: s.phase === 'won' ? `${save.stage}번째 탐험 떠나기` : '다시 하기', go: again, quiet: true }]);
+  }
+  /** 가방 안: 모은 캣닢으로 능력을 키운다 */
+  bag(save: Save, onBuy: (id: UpgradeId) => void, go: () => void, reset: () => void, focus?: UpgradeId) {
+    const rows = UPGRADES.map((u) => {
+      const n = save.up[u.id], c = nextCost(save, u.id);
+      return `<li><div><b>${u.name}</b><span class="pips" role="img" aria-label="${MAX_LEVEL}단계 중 ${n}단계">${Array.from({ length: MAX_LEVEL }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span></div>
+        <p>${u.effect(Math.min(n + 1, MAX_LEVEL))}</p>
+        <button type="button" data-id="${u.id}" ${c === null || save.nip < c ? 'disabled' : ''}>${c === null ? '다 키웠습니다' : `캣닢 ${c}개`}</button></li>`;
+    }).join('');
+    this.menu(`<h2>가방 안</h2><p>캣닢 <b class="gold">${save.nip}개</b>가 있습니다. 매니의 능력을 키워 보세요.</p><ul class="shop">${rows}</ul>`,
+      [{ label: `${save.stage}번째 탐험 떠나기`, go }, { label: '처음부터 다시', quiet: true, go: () => this.menu('<h2>처음부터 다시 할까요?</h2><p>모은 캣닢과 키운 능력, 기록이 모두 사라집니다.</p>',
+        [{ label: '그대로 두기', go: () => this.bag(save, onBuy, go, reset) }, { label: '모두 지우기', go: reset, quiet: true }]) }]);
+    const all = $('menu').querySelectorAll<HTMLButtonElement>('.shop button');
+    all.forEach((b) => { b.onclick = () => onBuy(b.dataset.id as UpgradeId); if (b.dataset.id === focus && !b.disabled) b.focus(); });
   }
   show(v: boolean) { $('hud').hidden = !v; }
   hideMenu() { $('menu').hidden = true; }
@@ -49,7 +78,8 @@ export class Hud {
 
   update(s: Sim, camYaw: number, near: number, dt: number) {
     if (this.toastT > 0 && (this.toastT -= dt) <= 0) $('toast').classList.remove('on');
-    [...$('nip').children].forEach((e, i) => e.classList.toggle('on', i < s.catnip));
+    [...$('nip').children].forEach((e, i) => e.classList.toggle('on', i < Math.min(s.catnip, RULES.goal)));
+    $('nip').lastElementChild!.textContent = s.catnip > RULES.goal ? `+${s.catnip - RULES.goal}` : '';
     const w = $('water');
     (w.firstElementChild as HTMLElement).style.width = `${s.water}%`;
     w.classList.toggle('low', s.water < 25);
@@ -68,15 +98,15 @@ export class Hud {
       this.acc -= 1 / 60;
       this.hist.push((Math.random() - 0.5) * (1.5 + s.noise * 0.95 + near * near * 26)); this.hist.shift();
     }
-    this.drawTrace();
+    this.drawTrace(s.rules.hearAt);
     this.drawCompass(s, camYaw);
   }
 
-  private drawTrace() {
+  private drawTrace(hearAt: number) {
     const c = this.trace, W = 960, H = 132, mid = H / 2, n = this.hist.length;
     c.clearRect(0, 0, W, H);
     // 이 선을 넘으면 벌레가 듣는다
-    const lim = RULES.hearAt * 0.95 * 0.5 * 1.2;
+    const lim = hearAt * 0.95 * 0.5 * 1.2;
     c.strokeStyle = 'rgba(255,180,150,.55)'; c.lineWidth = 1.5; c.setLineDash([5, 9]);
     for (const y of [mid - lim, mid + lim]) { c.beginPath(); c.moveTo(W * 0.1, y); c.lineTo(W * 0.9, y); c.stroke(); }
     c.setLineDash([]);
