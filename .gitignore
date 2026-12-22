@@ -1,0 +1,12 @@
+# Fortran build outputs
+*.mod
+*.smod
+*.o
+/nature_ultra_rpg
+*.dSYM/
+
+# Game save data (created at runtime)
+/save_data.txt
+
+# OS files
+.DS_Store
