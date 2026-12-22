@@ -35,6 +35,21 @@ export const PLANTS: Spot[] = [
   { x: 46, z: -70 },
 ];
 
+/** 두 번째 탐험부터는 캣닢 자리가 매번 바뀐다. */
+export function scatterPlants(rand: () => number, count: number): Spot[] {
+  const out: Spot[] = [];
+  for (let tries = 0; out.length < count && tries < 4000; tries++) {
+    // 출발점과 은신처를 잇는 대각선 띠 안에 고르게 놓는다
+    const t = lerp(0.12, 0.88, (out.length + rand()) / count), w = (rand() - 0.5) * 110;
+    const x = lerp(START.x, SHELTER.x, t) + w * 0.69, z = lerp(START.z, SHELTER.z, t) + w * 0.72;
+    const far = (p: Spot, d: number) => Math.hypot(p.x - x, p.z - z) >= d;
+    if (Math.max(Math.abs(x), Math.abs(z)) > PLAY_HALF - 14 || !far(START, 24) || !far(SHELTER, 24)) continue;
+    if (!out.every((p) => far(p, 18)) || !ROCKS.every((k) => far(k, k.r + 4))) continue;
+    out.push({ x, z });
+  }
+  return out;
+}
+
 /** 바위 위 물그릇 */
 export const BOWLS: Spot[] = [
   { x: -6, z: 42 },

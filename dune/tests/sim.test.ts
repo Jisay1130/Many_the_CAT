@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { NO_INPUT, RULES, createSim, step, type Input, type Sim } from '../src/sim';
 import { BOWLS, PLANTS, SHELTER, START, duneHeight, heightAt, onRock } from '../src/terrain';
+import { MAX_LEVEL, buy, newSave, parseSave, settle, type Upgrades } from '../src/save';
 
 const DT = 1 / 60;
 const run = (s: Sim, sec: number, f: (s: Sim) => Partial<Input>) => {
@@ -12,16 +13,20 @@ const toward = (s: Sim, x: number, z: number) => {
 };
 const onSand = (seed = 1) => { const s = createSim(seed); s.cat.x = -30; s.cat.z = 85; s.worm.x = 40; s.worm.z = 95; return s; };
 
+function carefulTarget(s: Sim) {
+  if (s.catnip >= RULES.goal) return SHELTER;
+  const d = (q: { x: number; z: number }) => Math.hypot(q.x - s.cat.x, q.z - s.cat.z);
+  const p = s.plants.filter((q) => !q.taken).sort((a, b) => d(a) - d(b))[0];
+  return d(p) < 1.8 ? 'dig' : p;
+}
+
 /** 공격 예고가 가까우면 조용히 비켜나는, 신중한 플레이어 */
 function carefulBot(s: Sim): Partial<Input> {
   const w = s.worm, d = Math.hypot(w.x - s.cat.x, w.z - s.cat.z);
   const danger = (w.state === 'telegraph' && d < 9) || (w.state === 'hunt' && Math.hypot(w.tx - s.cat.x, w.tz - s.cat.z) < 9);
   if (danger) return toward(s, s.cat.x * 2 - (w.state === 'hunt' ? w.tx : w.x) + 0.01, s.cat.z * 2 - (w.state === 'hunt' ? w.tz : w.z));
-  if (s.catnip >= RULES.goal) return toward(s, SHELTER.x, SHELTER.z);
-  const p = s.plants.filter((q) => !q.taken)
-    .sort((a, b) => Math.hypot(a.x - s.cat.x, a.z - s.cat.z) - Math.hypot(b.x - s.cat.x, b.z - s.cat.z))[0];
-  if (Math.hypot(p.x - s.cat.x, p.z - s.cat.z) < 1.8) return { harvest: true };
-  return toward(s, p.x, p.z);
+  const next = carefulTarget(s);
+  return next === 'dig' ? { harvest: true } : toward(s, next.x, next.z);
 }
 
 describe('지도', () => {
@@ -81,7 +86,76 @@ describe('승패', () => {
       const s = createSim(i + 1); run(s, 400, carefulBot);
       return `${s.phase}${s.cause && ':' + s.cause} ${s.time.toFixed(0)}s 물${s.water.toFixed(0)}`;
     });
-    console.log(res.join('\n'));
     expect(res.filter((r) => r.startsWith('won')).length).toBeGreaterThanOrEqual(16);
+  });
+});
+
+const FULL: Upgrades = { paws: 3, suit: 3, claws: 3, voice: 3 };
+
+describe('탐험 단계', () => {
+  it('어떤 시드에서도 캣닢 8개가 모래 위에 놓인다', () => {
+    for (let i = 1; i <= 60; i++) {
+      const s = createSim(i, 3);
+      expect(s.plants.length).toBe(PLANTS.length);
+      for (const p of s.plants) expect(onRock(p.x, p.z)).toBe(false);
+    }
+  });
+  it('강화하면 진동과 물 소모가 줄고 더 빨리 캔다', () => {
+    const go = (up?: Upgrades) => { const s = createSim(1, 1, up); s.cat.x = -30; s.cat.z = 85; run(s, 1, () => ({ mx: 1, run: true })); return s; };
+    const a = go(), b = go(FULL);
+    expect(b.noise).toBeLessThan(a.noise * 0.7);
+    expect(100 - b.water).toBeLessThan((100 - a.water) * 0.7);
+    expect(b.rules.harvestTime).toBeLessThan(a.rules.harvestTime * 0.6);
+  });
+  it('조심스러운 플레이어는 어느 단계든 깰 수 있다', () => {
+    const wins = (stage: number, up?: Upgrades) => Array.from({ length: 20 }, (_, i) => {
+      const s = createSim(i + 1, stage, up); run(s, 500, carefulBot); return s.phase === 'won';
+    }).filter(Boolean).length;
+    expect(wins(2)).toBeGreaterThanOrEqual(16); expect(wins(10, FULL)).toBeGreaterThanOrEqual(16);
+  });
+
+  /** 틈만 나면 뛰고, 위험을 늦게 알아채는 플레이어 */
+  function hastyWins(stage: number, up?: Upgrades, n = 40) {
+    let won = 0;
+    for (let seed = 1; seed <= n; seed++) {
+      const s = createSim(seed, stage, up), react = 0.7; let near = 0, alert = 0, rest = false;
+      run(s, 500, () => {
+        const w = s.worm, hunting = w.state === 'hunt', on = hunting || w.state === 'telegraph';
+        const ax = hunting ? w.tx : w.x, az = hunting ? w.tz : w.z;
+        near = on && Math.hypot(ax - s.cat.x, az - s.cat.z) < 9 ? near + DT : 0;
+        alert = on ? alert + DT : 0;
+        if (s.noise > s.rules.hearAt * 0.95) rest = true;
+        if (s.noise < 4) rest = false;
+        if (near > react) return toward(s, s.cat.x * 2 - ax + 0.01, s.cat.z * 2 - az);
+        const next = carefulTarget(s);
+        return next === 'dig' ? { harvest: true } : { ...toward(s, next.x, next.z), run: !rest && alert < react };
+      });
+      if (s.phase === 'won') won++;
+    }
+    return won / n;
+  }
+  it('성급한 플레이어도 1단계는 대체로 깨고, 10단계는 강화가 있어야 할 만하다', () => {
+    const r = { s1: hastyWins(1), s5: hastyWins(5), s10: hastyWins(10), s10full: hastyWins(10, FULL) };
+    console.log('성급한 플레이어 승률', r);
+    expect(r.s1).toBeGreaterThan(0.75); expect(r.s10).toBeLessThan(r.s1 - 0.2); expect(r.s10full).toBeGreaterThan(r.s10 + 0.2);
+  });
+});
+
+describe('저장과 강화', () => {
+  it('캣닢을 내고 최대 단계까지만 강화한다', () => {
+    const s = newSave(); expect(buy(s, 'paws')).toBe(false);
+    s.nip = 20; for (let i = 0; i < 5; i++) buy(s, 'paws');
+    expect(s.up.paws).toBe(MAX_LEVEL); expect(s.nip).toBe(4);
+  });
+  it('성공하면 전부, 실패하면 절반을 가방에 넣는다', () => {
+    const s = newSave();
+    expect(settle(s, true, 6, 100.2)).toBe(6); expect(s).toMatchObject({ nip: 6, stage: 2, best: 101 });
+    expect(settle(s, false, 3, 20)).toBe(1); expect(s).toMatchObject({ nip: 7, stage: 2, best: 101, runs: 2 });
+  });
+  it('저장을 그대로 되살리고, 망가진 저장은 새로 시작한다', () => {
+    const s = newSave(); s.nip = 7; s.up.suit = 2; s.stage = 4;
+    expect(parseSave(JSON.stringify(s))).toEqual(s);
+    for (const bad of [null, '', '{', 'null', '{"v":9}']) expect(parseSave(bad)).toEqual(newSave());
+    expect(parseSave('{"v":1,"nip":-5,"up":{"paws":99},"stage":"x"}')).toMatchObject({ nip: 0, stage: 1, up: { paws: 3 } });
   });
 });
