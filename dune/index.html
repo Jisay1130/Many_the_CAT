@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>매니의 듄</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M5 4l7 5h8l7-5v15a11 10 0 0 1-22 0z' fill='%2317141a'/%3E%3Cpath d='M16 11l5 10a5 5 0 0 1-10 0z' fill='%23f6efe6'/%3E%3C/svg%3E">
+</head>
+<body>
+  <canvas id="view"></canvas>
+  <div id="hud" hidden>
+    <canvas id="compass" width="840" height="88"></canvas>
+    <div id="stats">
+      <div class="stat"><span>캣닢</span><b id="nip"></b></div>
+      <div class="stat"><span>물</span><div id="water"><i></i></div></div>
+      <div class="stat"><span>야옹</span><b id="meow"></b></div>
+    </div>
+    <div id="seismo"><canvas id="trace" width="960" height="132"></canvas><p id="mood"></p></div>
+    <p id="prompt"></p>
+    <p id="toast" role="status"></p>
+  </div>
+  <div id="flash"></div>
+  <main id="menu"></main>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

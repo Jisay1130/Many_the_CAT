@@ -1,0 +1,25 @@
+{
+  "name": "manys-dune",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build --base=./",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:play": "node tests/play.mjs"
+  },
+  "dependencies": {
+    "@fontsource/gowun-batang": "^5.3.1",
+    "@fontsource/ibm-plex-sans-kr": "^5.3.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.188.0",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}
