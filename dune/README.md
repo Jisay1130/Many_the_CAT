@@ -4,7 +4,9 @@
 
 ## 바로 해 보기
 
-[Releases](https://github.com/Jisay1130/Many_the_CAT/releases)에서 `manys-dune.html`을 내려받아 Chrome으로 엽니다. 설치할 것은 없습니다.
+**웹에서 하기:** https://jisay1130.github.io/Many_the_CAT/ (`main`에 병합할 때마다 자동으로 새 버전이 됩니다)
+
+**파일로 하기:** [Releases](https://github.com/Jisay1130/Many_the_CAT/releases)에서 `manys-dune.html`을 내려받아 Chrome으로 엽니다. 설치할 것은 없습니다.
 
 ## 개발용 실행
 
