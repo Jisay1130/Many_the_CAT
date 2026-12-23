@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { NO_INPUT, RULES, createSim, step, type Input, type Sim } from '../src/sim';
 import { BOWLS, PLANTS, SHELTER, START, duneHeight, heightAt, onRock } from '../src/terrain';
-import { MAX_LEVEL, buy, newSave, parseSave, settle, type Upgrades } from '../src/save';
+import { MAX_LEVEL, buy, finishChapter, newSave, parseSave, settle, type Upgrades } from '../src/save';
 
 const DT = 1 / 60;
 const run = (s: Sim, sec: number, f: (s: Sim) => Partial<Input>) => {
@@ -157,5 +157,33 @@ describe('저장과 강화', () => {
     expect(parseSave(JSON.stringify(s))).toEqual(s);
     for (const bad of [null, '', '{', 'null', '{"v":9}']) expect(parseSave(bad)).toEqual(newSave());
     expect(parseSave('{"v":1,"nip":-5,"up":{"paws":99},"stage":"x"}')).toMatchObject({ nip: 0, stage: 1, up: { paws: 3 } });
+  });
+});
+
+describe('쿵쿵이', () => {
+  const plant = (after: Partial<Input>) => {
+    const s = createSim(4);
+    s.cat.x = -50; s.cat.z = 100; s.worm.x = -10; s.worm.z = 60;
+    step(s, { ...NO_INPUT, thumper: true }, 1 / 60);
+    const seen = new Set<string>();
+    for (let i = 0; i < 60 * 30 && s.phase === 'play' && !seen.has('thumperGone'); i++) { step(s, { ...NO_INPUT, ...after }, 1 / 60); s.events.splice(0).forEach((e) => seen.add(e)); }
+    return { s, seen };
+  };
+  it('꽂고 뛰어서 달아나면 벌레가 쿵쿵이를 삼킨다', () => {
+    const { s, seen } = plant({ mx: -0.6, mz: 0.8, run: true });
+    expect(seen.has('thump')).toBe(true); expect(seen.has('thumperGone')).toBe(true); expect(s.thumpers).toBe(0);
+    expect(seen.has('swallowed')).toBe(false);
+  });
+  it('옆에 서 있으면 함께 삼켜진다', () => expect(plant({}).s.cause).toBe('worm'));
+  it('바위 위에는 꽂을 수 없고 하나뿐이다', () => {
+    const s = createSim(1); step(s, { ...NO_INPUT, thumper: true }, 1 / 60);
+    expect(s.thumpers).toBe(1); expect(s.events).toContain('noThumper');
+  });
+});
+
+describe('이야기 진행 저장', () => {
+  it('처음 끝낸 장만 보상하고, 예전 저장도 읽는다', () => {
+    const s = parseSave('{"v":1,"nip":2,"up":{"paws":1},"stage":3,"runs":4,"best":90}');
+    expect(s.story).toBe(0); expect(finishChapter(s, 0)).toBe(3); expect(finishChapter(s, 0)).toBe(0); expect(s).toMatchObject({ story: 1, nip: 5, stage: 3 });
   });
 });

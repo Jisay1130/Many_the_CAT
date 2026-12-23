@@ -13,7 +13,9 @@ export class Particles {
   private d = Array.from({ length: MAX }, () => ({ vx: 0, vy: 0, vz: 0, t: 1, life: 0, size: 0, alpha: 0, g: 0, grow: 0 }));
   private next = 0;
   private col = new THREE.Color();
-  readonly uniforms = { uH: { value: 800 } };
+  /** 먼지가 일어나는 바닥 높이. 장면마다 지형이 다르다 */
+  ground: (x: number, z: number) => number = heightAt;
+  readonly uniforms = { uH: { value: 800 }, uTint: { value: new THREE.Color(1, 1, 1) } };
 
   constructor() {
     const g = new THREE.BufferGeometry();
@@ -23,8 +25,8 @@ export class Particles {
     this.points = new THREE.Points(g, new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, uniforms: this.uniforms,
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-      vertexShader: `attribute vec4 aC; attribute vec2 aS; varying vec4 vC; varying float vG; uniform float uH;
-        void main(){ vC=aC; vG=aS.y; vec4 m=modelViewMatrix*vec4(position,1.); vC.a*=smoothstep(.3,1.6,-m.z);
+      vertexShader: `attribute vec4 aC; attribute vec2 aS; varying vec4 vC; varying float vG; uniform float uH; uniform vec3 uTint;
+        void main(){ vC=aC; vG=aS.y; vC.rgb*=mix(uTint,vec3(1.),vG); vec4 m=modelViewMatrix*vec4(position,1.); vC.a*=smoothstep(.3,1.6,-m.z);
           gl_PointSize=min(aS.x*uH/max(-m.z,.1),420.); gl_Position=projectionMatrix*m; }`,
       fragmentShader: `varying vec4 vC; varying float vG; void main(){ vec2 q=gl_PointCoord*2.-1.; float r=dot(q,q); if(r>1.) discard;
           float a=vC.a*pow(1.-r,1.6); float l=.84-.3*q.y; gl_FragColor=vec4(vC.rgb*mix(l,1.,vG)*a,a*(1.-vG)); }`,
@@ -43,7 +45,7 @@ export class Particles {
   }
 
   puff(x: number, z: number, n: number, power: number) {
-    const y = heightAt(x, z);
+    const y = this.ground(x, z);
     for (let i = 0; i < n; i++) {
       const a = Math.random() * 6.28, v = Math.random() * power;
       this.emit({ x: x + Math.cos(a) * 0.1, y: y + 0.05, z: z + Math.sin(a) * 0.1, vx: Math.cos(a) * v, vy: 0.3 + Math.random() * power, vz: Math.sin(a) * v,
@@ -52,7 +54,7 @@ export class Particles {
   }
 
   burst(x: number, z: number, scale = 1) {
-    const y = heightAt(x, z);
+    const y = this.ground(x, z);
     for (let i = 0; i < 420; i++) {
       const a = Math.random() * 6.28, r = (1.5 + Math.random() * 2.6) * scale, heavy = i % 3 > 0;
       const v = (3 + Math.random() * 9) * scale;
@@ -62,6 +64,8 @@ export class Particles {
         alpha: heavy ? 0.7 : 0.26, g: heavy ? -17 : -0.8, grow: heavy ? 1.3 : 2.4, color: heavy ? 0xc98650 : 0xdca271 });
     }
   }
+
+  clear() { for (const q of this.d) q.t = q.life; }
 
   update(dt: number) {
     for (let i = 0; i < MAX; i++) {

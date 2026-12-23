@@ -1,7 +1,7 @@
 {
   "name": "manys-dune",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:play": "node tests/play.mjs",
+    "test:story": "node tests/story.mjs",
     "build:single": "npm run build && node single.mjs"
   },
   "dependencies": {

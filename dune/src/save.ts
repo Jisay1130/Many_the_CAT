@@ -3,6 +3,9 @@ export type UpgradeId = 'paws' | 'suit' | 'claws' | 'voice';
 export type Upgrades = Record<UpgradeId, number>;
 
 export const MAX_LEVEL = 3;
+export const CHAPTERS = 6;
+/** 이야기의 장을 처음 끝냈을 때 받는 캣닢 */
+export const CHAPTER_NIP = 3;
 export const COSTS = [3, 5, 8];
 export const UPGRADES: { id: UpgradeId; name: string; effect: (level: number) => string }[] = [
   { id: 'paws', name: '말랑 발바닥', effect: (n) => `우다다 진동 ${n * 14}% 감소` },
@@ -21,9 +24,11 @@ export interface Save {
   runs: number;
   /** 가장 빠른 성공 기록(초). 없으면 0 */
   best: number;
+  /** 끝까지 본 이야기 장 수 (0~6). 다음 장까지 열린다 */
+  story: number;
 }
 
-export const newSave = (): Save => ({ v: 1, nip: 0, up: { paws: 0, suit: 0, claws: 0, voice: 0 }, stage: 1, runs: 0, best: 0 });
+export const newSave = (): Save => ({ v: 1, nip: 0, up: { paws: 0, suit: 0, claws: 0, voice: 0 }, stage: 1, runs: 0, best: 0, story: 0 });
 
 const int = (v: unknown, min: number, max: number) =>
   typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.floor(v))) : min;
@@ -35,7 +40,7 @@ export function parseSave(text: string | null): Save {
   try {
     const d = JSON.parse(text);
     if (d?.v !== 1) return s;
-    s.nip = int(d.nip, 0, 9999); s.stage = int(d.stage, 1, 999); s.runs = int(d.runs, 0, 99999); s.best = int(d.best, 0, 99999);
+    s.nip = int(d.nip, 0, 9999); s.stage = int(d.stage, 1, 999); s.runs = int(d.runs, 0, 99999); s.best = int(d.best, 0, 99999); s.story = int(d.story, 0, CHAPTERS);
     for (const u of UPGRADES) s.up[u.id] = int(d.up?.[u.id], 0, MAX_LEVEL);
   } catch { /* 새 저장으로 시작 */ }
   return s;
@@ -56,6 +61,13 @@ export function settle(s: Save, won: boolean, catnip: number, time: number): num
   s.nip += kept; s.runs++;
   if (won) { s.stage++; s.best = s.best ? Math.min(s.best, Math.ceil(time)) : Math.ceil(time); }
   return kept;
+}
+
+/** 장을 끝낸 것을 기록하고, 처음이면 캣닢을 준다. */
+export function finishChapter(s: Save, index: number): number {
+  if (index < s.story) return 0;
+  s.story = Math.min(CHAPTERS, index + 1); s.nip += CHAPTER_NIP;
+  return CHAPTER_NIP;
 }
 
 const KEY = 'manys-dune-save';
