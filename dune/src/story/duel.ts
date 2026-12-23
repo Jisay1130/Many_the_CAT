@@ -1,6 +1,6 @@
 // 4장 동굴의 방어막 결투와 6장 흑백 투기장. 규칙은 같고 무대와 상대가 다르다.
 import * as THREE from 'three';
-import { KID, MILK, SHADOW, SPHYNX, TABBY, actor, setFurRim, type Cat } from '../cat';
+import { KID, MILK, JJABDAM, SPHYNX, TABBY, actor, setFurRim, type Cat } from '../cat';
 import { Mirror, SleepingDesert } from './ending';
 import { createSand, rockGeo, sharedNoise } from '../world';
 import { clamp, lerp, noise2 } from '../terrain';
@@ -11,7 +11,7 @@ import { Crowd, Shield, box, cucumberGeometry, figureGeometry, lightShaft, mesh 
 const GAP = 1.55;
 export class DuelChapter implements Chapter {
   private room = new THREE.Scene(); scene = this.room; cause = '';
-  private milk = actor(MILK); private pals = [actor(KID), actor(SHADOW)]; private chief = actor(TABBY); private cage = new THREE.Group(); private mirror: Mirror | null = null; private night: SleepingDesert | null = null; private warm = 0;
+  private milk = actor(MILK); private pals = [actor(KID), actor(JJABDAM)]; private chief = actor(TABBY); private cage = new THREE.Group(); private mirror: Mirror | null = null; private night: SleepingDesert | null = null; private warm = 0;
   private sim; private rig: Rig; private foe: Cat; private pivot = new THREE.Group(); private crowd: Crowd; private mine = new Shield(); private theirs = new Shield();
   private slide = 0; private lunge = 0; private cheer = 0; private hurt = 0; private spin = 0; private slow = 0; private ink = { uT: { value: 0 }, uB: { value: Array.from({ length: 5 }, () => new THREE.Vector4(0, 1, 0, -1)) }, uMono: { value: 1 } };
   private nextInk = 0; private tick = 0; private light!: THREE.DirectionalLight | THREE.SpotLight;
@@ -229,9 +229,9 @@ export class DuelChapter implements Chapter {
   }
   private sleep(dt: number, t: number, shot: string, st: number): Readout {
     const c = this.s.cat, n = this.night!; this.scene = n.n.scene; this.s.grade.uMono.value = 0; setFurRim(1); this.s.cam.up.set(0, 1, 0); this.rig.shot(shot); this.foe.setScarf(true, true);
-    n.update({ many: c, milk: this.milk, kid: this.pals[0], shadow: this.pals[1], tabby: this.chief, bald: this.foe }, dt, t, shot, st, this.rig); return {};
+    n.update({ many: c, milk: this.milk, kid: this.pals[0], jjabdam: this.pals[1], tabby: this.chief, bald: this.foe }, dt, t, shot, st, this.rig); return {};
   }
-  dispose() { setFurRim(1); this.s.cam.up.set(0, 1, 0); this.mine.mesh.removeFromParent(); this.theirs.mesh.removeFromParent(); const c0 = this.s.cat; this.night?.dispose({ many: c0, milk: this.milk, kid: this.pals[0], shadow: this.pals[1], tabby: this.chief, bald: this.foe }); this.mirror?.dispose();
+  dispose() { setFurRim(1); this.s.cam.up.set(0, 1, 0); this.mine.mesh.removeFromParent(); this.theirs.mesh.removeFromParent(); const c0 = this.s.cat; this.night?.dispose({ many: c0, milk: this.milk, kid: this.pals[0], jjabdam: this.pals[1], tabby: this.chief, bald: this.foe }); this.mirror?.dispose();
     freeScene(this.room, [c0.root, c0.tail, this.foe.root, this.foe.tail, this.milk.root, this.chief.root, ...this.pals.map((q) => q.root), this.s.dust.points]); this.foe.setScarf(false); const c = this.s.cat; c.reach = c.lean = c.arch = 0; this.s.grade.uMono.value = 0; this.s.grade.uWarp.value = 0; }
 }
 export type { Side };

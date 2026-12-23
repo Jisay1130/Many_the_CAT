@@ -1,6 +1,6 @@
 // 2장. 잠자리 비행기로 수확기의 동료를 구한다
 import * as THREE from 'three';
-import { KID, MILK, SHADOW, actor } from '../cat';
+import { KID, MILK, JJABDAM, actor } from '../cat';
 import { aimSun, createSky, createSun } from '../world';
 import { clamp, lerp, smoothstep } from '../terrain';
 import { DuneField, flatDune } from './field';
@@ -13,7 +13,7 @@ const MAW = 31, NAMES = ['우유', '꼬마', '짭담이'];
 export class FlightChapter implements Chapter {
   scene = new THREE.Scene(); cause = '';
   private sim = createFlight(); private rig: Rig; private field = new DuneField(flatDune(55, 130)); private sky = createSky(); private sun = createSun();
-  private craft = new Thopter(); private rig3 = harvester(); private maw = makeMaw(MAW, 1); private crew = [actor(MILK), actor(KID), actor(SHADOW)]; private mate = V(0, 0, 0); private smoke = 0; private gy: number; private vis = V(0, 0, 0); private bank = 0; private tilt = 0; private swallowed = false; private st = 0; private dir = V(0.92, 0, -0.4).normalize(); private flash: THREE.PointLight; private shaft: THREE.Mesh;
+  private craft = new Thopter(); private rig3 = harvester(); private maw = makeMaw(MAW, 1); private crew = [actor(MILK), actor(KID), actor(JJABDAM)]; private mate = V(0, 0, 0); private smoke = 0; private gy: number; private vis = V(0, 0, 0); private bank = 0; private tilt = 0; private swallowed = false; private st = 0; private dir = V(0.92, 0, -0.4).normalize(); private flash: THREE.PointLight; private shaft: THREE.Mesh;
   private done: Chapter['result'] = '';
   get result() { return this.done; }
 
