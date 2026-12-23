@@ -31,8 +31,14 @@ export const RULES = {
   meowCooldown: 12,
   meowLock: 7,
   wormPace: 0.88,
+  /** 쿵쿵이: 꽂고 나서 울리기까지, 울리는 시간 */
+  thumperDelay: 2.5,
+  thumperTime: 24,
 };
 export type Rules = typeof RULES;
+
+/** 이야기 3장 '달빛 사막'. 짧고 너그럽다. */
+export const storyRules = (up: Upgrades): Rules => ({ ...rulesFor(1, up), goal: 3 });
 
 /** 탐험이 거듭될수록 벌레는 예민하고 빨라지며, 강화한 능력이 이를 상쇄한다. */
 export function rulesFor(stage: number, up: Upgrades): Rules {
@@ -56,12 +62,13 @@ export type Mode = 'idle' | 'sneak' | 'run' | 'loaf' | 'harvest';
 export type WormState = 'roam' | 'hunt' | 'telegraph' | 'breach' | 'dive';
 export type GameEvent =
   | 'meow' | 'heard' | 'telegraph' | 'breach' | 'swallowed' | 'parched'
-  | 'harvested' | 'drink' | 'won' | 'needMore' | 'edge';
+  | 'harvested' | 'drink' | 'won' | 'needMore' | 'edge' | 'planted' | 'thump' | 'thumperGone' | 'noThumper';
 
 export interface Input {
   /** 월드 기준 이동 방향 (길이 0~1) */
   mx: number; mz: number;
   run: boolean; loaf: boolean; harvest: boolean; meow: boolean;
+  thumper?: boolean;
 }
 
 export const NO_INPUT: Input = { mx: 0, mz: 0, run: false, loaf: false, harvest: false, meow: false };
@@ -83,6 +90,9 @@ export interface Sim {
     tx: number; tz: number; lock: number; dirX: number; dirZ: number; caught: boolean;
   };
   meowCd: number;
+  /** 남은 쿵쿵이와, 지금 꽂혀 있는 쿵쿵이 */
+  thumpers: number;
+  thumper: { x: number; z: number; t: number } | null;
   events: GameEvent[];
   rand: () => number;
   wasAtShelter: boolean;
@@ -101,10 +111,10 @@ function rng(seed: number) {
 
 const NO_UPGRADES: Upgrades = { paws: 0, suit: 0, claws: 0, voice: 0 };
 
-export function createSim(seed = 1, stage = 1, up: Upgrades = NO_UPGRADES): Sim {
+export function createSim(seed = 1, stage = 1, up: Upgrades = NO_UPGRADES, rules = rulesFor(stage, up)): Sim {
   const rand = rng(seed), spots = stage > 1 ? scatterPlants(rand, PLANTS.length) : PLANTS;
   return {
-    rules: rulesFor(stage, up), stage,
+    rules, stage,
     phase: 'play', cause: '', time: 0, noise: 0, water: 100, catnip: 0,
     cat: { x: START.x, z: START.z, heading: 2.4, speed: 0, mode: 'idle', onRock: true },
     plants: spots.map((p) => ({ ...p, progress: 0, taken: false })),
@@ -113,7 +123,7 @@ export function createSim(seed = 1, stage = 1, up: Upgrades = NO_UPGRADES): Sim 
       x: -10, z: 95, heading: 0, speed: 7, state: 'roam', t: 0,
       tx: -20, tz: 80, lock: 0, dirX: 1, dirZ: 0, caught: false,
     },
-    meowCd: 0, events: [], rand, wasAtShelter: false, wasAtEdge: false,
+    meowCd: 0, thumpers: 1, thumper: null, events: [], rand, wasAtShelter: false, wasAtEdge: false,
   };
 }
 
@@ -216,6 +226,26 @@ function stepCat(s: Sim, i: Input, dt: number) {
   }
 }
 
+/** 쿵쿵이가 울리는 동안 벌레는 고양이 소리를 듣지 못하고 그쪽으로만 간다. */
+function stepThumper(s: Sim, i: Input, dt: number) {
+  const c = s.cat, w = s.worm, R = s.rules;
+  if (i.thumper && !s.thumper) {
+    if (s.thumpers <= 0 || c.onRock) s.events.push('noThumper');
+    else { s.thumpers--; s.thumper = { x: c.x + Math.sin(c.heading) * 0.9, z: c.z + Math.cos(c.heading) * 0.9, t: 0 }; s.events.push('planted'); }
+  }
+  const q = s.thumper;
+  if (!q) return;
+  const before = q.t - R.thumperDelay;
+  q.t += dt;
+  const now = q.t - R.thumperDelay;
+  if (now < 0) return;
+  if (before < 0 || Math.floor(before / 1.1) !== Math.floor(now / 1.1)) s.events.push('thump');
+  const eaten = w.state === 'breach' && Math.hypot(w.x - q.x, w.z - q.z) < 12;
+  if (eaten || now > R.thumperTime) { s.thumper = null; s.events.push('thumperGone'); return; }
+  if (w.state === 'roam' || w.state === 'hunt') { setTarget(s, q.x, q.z); if (w.state === 'roam') { w.state = 'hunt'; w.t = 0; } }
+  w.lock = Math.max(w.lock, 0.5);
+}
+
 function stepWorm(s: Sim, dt: number) {
   const w = s.worm, c = s.cat, R = s.rules;
   w.t += dt;
@@ -276,12 +306,13 @@ export function step(s: Sim, i: Input, dt: number) {
   }
   s.time += dt;
   stepCat(s, i, dt);
+  stepThumper(s, i, dt);
   stepWorm(s, dt);
   if (s.phase !== 'play') return;
 
   if (s.water <= 0) { s.phase = 'lost'; s.cause = 'water'; s.events.push('parched'); return; }
   const home = Math.hypot(s.cat.x - SHELTER.x, s.cat.z - SHELTER.z) < SHELTER_R;
-  if (home && s.catnip >= RULES.goal) { s.phase = 'won'; s.events.push('won'); }
+  if (home && s.catnip >= s.rules.goal) { s.phase = 'won'; s.events.push('won'); }
   else if (home && !s.wasAtShelter) s.events.push('needMore');
   s.wasAtShelter = home;
 }

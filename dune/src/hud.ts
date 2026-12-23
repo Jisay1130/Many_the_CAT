@@ -1,4 +1,5 @@
 import { RULES, type Sim } from './sim';
+import { CHAPTER_TEXT } from './story/script';
 import { MAX_LEVEL, UPGRADES, nextCost, type Save, type UpgradeId } from './save';
 import { SHELTER, clamp } from './terrain';
 
@@ -8,7 +9,8 @@ const CONTROLS = `<dl>
   <dt><kbd>Shift</kbd></dt><dd>우다다. 빠르지만 벌레가 듣습니다</dd>
   <dt><kbd>E</kbd> 길게</dt><dd>캣닢 캐기</dd>
   <dt><kbd>Space</kbd> 길게</dt><dd>식빵 굽기. 진동이 빨리 가라앉습니다</dd>
-  <dt><kbd>Q</kbd></dt><dd>야옹. 앞쪽 멀리 벌레를 유인합니다</dd>
+  <dt><kbd>Q</kbd></dt><dd>목소리. 앞쪽 멀리 벌레를 유인합니다</dd>
+  <dt><kbd>F</kbd></dt><dd>쿵쿵이 꽂기. 울리는 동안 벌레가 그쪽으로 갑니다 (한 번)</dd>
   <dt>마우스</dt><dd>둘러보기</dd>
 </dl>`;
 
@@ -23,7 +25,11 @@ export class Hud {
   private toastT = 0;
   private hot = 0;
 
-  constructor() { $('nip').innerHTML = '<i></i>'.repeat(RULES.goal) + '<span></span>'; }
+  private need = RULES.goal;
+
+  constructor() { this.goal(RULES.goal); }
+  /** 돌아가는 데 필요한 캣닢 수 */
+  goal(n: number) { this.need = n; $('nip').innerHTML = '<i></i>'.repeat(n) + '<span></span>'; }
 
   menu(html: string, buttons: Button[]) {
     const m = $('menu');
@@ -38,22 +44,40 @@ export class Hud {
     });
     box.querySelector('button')!.focus();
   }
-  title(save: Save, go: () => void, bag: () => void) {
-    const fresh = save.runs === 0;
-    this.menu(`<h1>매니의 듄</h1><p>모래벌레는 소리를 듣습니다. 다행히 매니는 고양이입니다. 황금 캣닢 ${RULES.goal}개를 모아 분홍 가방까지 살금살금 돌아가세요.</p>${CONTROLS}`,
-      fresh ? [{ label: '사막으로 나가기', go }] : [{ label: `${save.stage}번째 탐험 떠나기`, go }, { label: `가방 열기 (캣닢 ${save.nip}개)`, go: bag, quiet: true }]);
+  title(save: Save, on: { story: () => void; chapters: () => void; free: () => void; bag: () => void }) {
+    const n = save.story, done = n >= CHAPTER_TEXT.length;
+    this.menu(`<h1>매니의 듄</h1><p>고양이들이 깊은 잠을 잃은 지 여든 해. 잠을 돌려줄 황금 캣닢은 벌레가 사는 모래별에만 있습니다. 벌레는 소리를 듣습니다. 다행히 매니는 고양이입니다.</p>`,
+      [done ? { label: '이야기 다시 보기', go: on.chapters } : { label: n ? `이야기 계속: ${n + 1}장 ${CHAPTER_TEXT[n].title}` : '이야기 시작', go: on.story },
+        ...(n && !done ? [{ label: '장 고르기', go: on.chapters, quiet: true }] : []),
+        { label: `자유 탐험 (${save.stage}번째)`, go: on.free, quiet: true }, { label: `가방 (캣닢 ${save.nip}개)`, go: on.bag, quiet: true }]);
   }
-  pause(go: () => void, quit: () => void) {
-    this.menu(`<h2>잠깐 쉬는 중</h2>${CONTROLS}<p><kbd>M</kbd> 소리 켜고 끄기</p>`,
-      [{ label: '계속하기', go }, { label: '이번 탐험 포기하기', go: quit, quiet: true }]);
+  chapters(open: number, go: (i: number) => void, back: () => void) {
+    const rows = CHAPTER_TEXT.map((c, i) => `<li><button type="button" data-i="${i}" ${i > open ? 'disabled' : ''}><b>${i + 1}장</b>${c.title}<span>${i < open ? '봤습니다' : i > open ? '잠김' : '새 이야기'}</span><small>${i > open ? '앞 장을 끝내면 열립니다' : c.tag}</small></button></li>`).join('');
+    this.menu(`<h2>이야기</h2><ol class="chapters">${rows}</ol>`, [{ label: '처음 화면으로', go: back, quiet: true }]);
+    const all = $('menu').querySelectorAll<HTMLButtonElement>('.chapters button');
+    all.forEach((b) => { b.onclick = () => { b.blur(); $('menu').hidden = true; go(Number(b.dataset.i)); }; });
+    all[Math.min(open, all.length - 1)].focus();
   }
-  end(s: Sim, save: Save, kept: number, stored: boolean, bag: () => void, again: () => void) {
+  chapterEnd(i: number, gift: number, stored: boolean, next: (() => void) | null, list: () => void) {
+    const text = CHAPTER_TEXT[i].hook;
+    this.menu(`<h2>${next ? `${i + 1}장을 마쳤습니다` : '모두 잘 자요'}</h2><p>${text}</p>${gift ? `<p class="gold">가방에 캣닢 ${gift}개를 넣었습니다</p>` : ''}${stored ? '' : '<p>이 브라우저에서는 진행 상황을 저장할 수 없습니다. 창을 닫으면 사라집니다.</p>'}`,
+      [...(next ? [{ label: `${i + 2}장 ${CHAPTER_TEXT[i + 1].title}`, go: next }] : []), { label: '이야기 목록', go: list, quiet: !!next }]);
+  }
+  lost(title: string, text: string, again: () => void, list: () => void) {
+    this.menu(`<h2>${title}</h2><p>${text}</p>`, [{ label: '다시 하기', go: again }, { label: '이야기 목록', go: list, quiet: true }]);
+  }
+  pause(go: () => void, quit: () => void, chapter = -1) {
+    const how = chapter >= 0 && chapter !== 2 ? `<ul class="howto">${CHAPTER_TEXT[chapter].howto.map((h) => `<li>${h}</li>`).join('')}</ul>` : CONTROLS;
+    this.menu(`<h2>잠깐 쉬는 중</h2>${how}<p><kbd>M</kbd> 소리 켜고 끄기</p>`,
+      [{ label: '계속하기', go }, { label: chapter >= 0 ? '이야기 나가기' : '이번 탐험 포기하기', go: quit, quiet: true }]);
+  }
+  end(s: Sim, save: Save, kept: number, stored: boolean, bag: () => void, again: () => void, story = false) {
     const [title, text] = s.phase === 'won' ? ['매니, 가방에 도착', '캣닢 냄새가 밴 가방 안에서 매니는 곧 잠이 들었습니다.']
       : s.cause === 'worm' ? ['청소기 벌레가 삼켰습니다', '벌레는 마지막으로 소리가 난 곳을 덮칩니다. 뛰거나 캔 다음에는 살금살금 자리를 옮기세요.']
       : ['목이 말라 쓰러졌습니다', '바위 위 물그릇을 찾아 보세요. 캣닢을 캐도 목을 조금 축일 수 있습니다.'];
     const row = (k: string, v: string) => `<tr><td>${k}</td><td>${v}</td></tr>`;
-    this.menu(`<h2>${title}</h2><p>${text}</p><table>${row('걸린 시간', clock(s.time))}${save.best ? row('가장 빠른 기록', clock(save.best)) : ''}${row('캔 캣닢', `${s.catnip}개`)}${row('가방에 넣은 캣닢', `${kept}개`)}</table>${stored ? '' : '<p>이 브라우저에서는 진행 상황을 저장할 수 없습니다. 창을 닫으면 사라집니다.</p>'}`,
-      [{ label: `가방 열기 (캣닢 ${save.nip}개)`, go: bag }, { label: s.phase === 'won' ? `${save.stage}번째 탐험 떠나기` : '다시 하기', go: again, quiet: true }]);
+    this.menu(`<h2>${title}</h2><p>${text}</p><table>${row('걸린 시간', clock(s.time))}${save.best ? row('가장 빠른 기록', clock(save.best)) : ''}${row('캔 캣닢', `${s.catnip}개`)}${story ? '' : row('가방에 넣은 캣닢', `${kept}개`)}</table>${stored ? '' : '<p>이 브라우저에서는 진행 상황을 저장할 수 없습니다. 창을 닫으면 사라집니다.</p>'}`,
+      story ? [{ label: '다시 하기', go: again }, { label: '이야기 목록', go: bag, quiet: true }] : [{ label: `가방 열기 (캣닢 ${save.nip}개)`, go: bag }, { label: s.phase === 'won' ? `${save.stage}번째 탐험 떠나기` : '다시 하기', go: again, quiet: true }]);
   }
   /** 가방 안: 모은 캣닢으로 능력을 키운다 */
   bag(save: Save, onBuy: (id: UpgradeId) => void, go: () => void, reset: () => void, focus?: UpgradeId) {
@@ -72,21 +96,25 @@ export class Hud {
   show(v: boolean) { $('hud').hidden = !v; }
   hideMenu() { $('menu').hidden = true; }
   toast(html: string, sec = 5) { const t = $('toast'); t.innerHTML = html; t.classList.add('on'); this.toastT = sec; }
+  /** 환각 속의 속삭임 */
+  whisper(text: string) { const w = $('whisper'); w.textContent = text; w.classList.remove('on'); void w.offsetWidth; w.classList.add('on'); }
   prompt(html: string) { const p = $('prompt'); if (p.innerHTML !== html) p.innerHTML = html; }
   dark(v: number) { $('flash').style.opacity = String(v); }
   reset() { this.hist.fill(0); this.toastT = 0; $('toast').classList.remove('on'); }
 
   update(s: Sim, camYaw: number, near: number, dt: number) {
     if (this.toastT > 0 && (this.toastT -= dt) <= 0) $('toast').classList.remove('on');
-    [...$('nip').children].forEach((e, i) => e.classList.toggle('on', i < Math.min(s.catnip, RULES.goal)));
-    $('nip').lastElementChild!.textContent = s.catnip > RULES.goal ? `+${s.catnip - RULES.goal}` : '';
+    [...$('nip').children].forEach((e, i) => e.classList.toggle('on', i < Math.min(s.catnip, this.need)));
+    $('nip').lastElementChild!.textContent = s.catnip > this.need ? `+${s.catnip - this.need}` : '';
     const w = $('water');
     (w.firstElementChild as HTMLElement).style.width = `${s.water}%`;
     w.classList.toggle('low', s.water < 25);
     $('meow').textContent = s.meowCd > 0 ? `${Math.ceil(s.meowCd)}초` : '준비됨';
+    $('thump').textContent = s.thumper ? '울리는 중' : s.thumpers > 0 ? '1개' : '없음';
     const ws = s.worm.state, close = Math.hypot(s.worm.x - s.cat.x, s.worm.z - s.cat.z);
     const [text, hot] = ws === 'telegraph' && close < 16 ? ['발밑이 떨립니다. 조용히 벗어나세요', 1]
-      : ws === 'hunt' && s.worm.lock > 0 ? ['벌레가 야옹 소리를 쫓아갑니다', 0]
+      : ws === 'hunt' && s.thumper ? ['벌레가 쿵쿵이로 가고 있습니다', 0]
+      : ws === 'hunt' && s.worm.lock > 0 ? ['벌레가 목소리를 쫓아갑니다', 0]
       : ws === 'hunt' ? ['벌레가 들었습니다', 1]
       : ws === 'dive' || ws === 'breach' ? ['벌레가 다시 숨습니다', 0]
       : s.cat.onRock ? ['바위 위는 안전합니다', 0] : ['조용합니다', 0];

@@ -76,12 +76,12 @@ export function noise2(x: number, z: number): number {
 }
 
 /** 바람 쪽은 완만하고 반대쪽은 가파른 사구 단면 */
-function duneProfile(phase: number): number {
+export function duneProfile(phase: number): number {
   const t = fract(phase);
   return t < 0.68 ? smoothstep(0, 0.72, t) : 1 - smoothstep(0.66, 1, t);
 }
 
-function openDune(x: number, z: number): number {
+export function openDune(x: number, z: number): number {
   const warp = noise2(x * 0.014 + 7, z * 0.014 - 3) * 2.1 + noise2(x * 0.04, z * 0.04) * 0.28;
   const amp = 2.2 + 6.2 * noise2(x * 0.011 - 20, z * 0.011 + 11);
   const main = duneProfile((x * 0.83 + z * 0.56) / 62 + warp) * amp;

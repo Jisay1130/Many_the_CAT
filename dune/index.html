@@ -13,13 +13,29 @@
     <div id="stats">
       <div class="stat"><span>캣닢</span><b id="nip"></b></div>
       <div class="stat"><span>물</span><div id="water"><i></i></div></div>
-      <div class="stat"><span>야옹</span><b id="meow"></b></div>
+      <div class="stat"><span>목소리</span><b id="meow"></b></div>
+      <div class="stat"><span>쿵쿵이</span><b id="thump"></b></div>
     </div>
     <div id="seismo"><canvas id="trace" width="960" height="132"></canvas><p id="mood"></p></div>
+    <p id="whisper" aria-hidden="true"></p>
     <p id="prompt"></p>
     <p id="toast" role="status"></p>
   </div>
   <div id="flash"></div>
+  <div id="story" hidden>
+    <div id="tells" aria-hidden="true"><i data-side="-1"></i><i data-side="0"></i><i data-side="1"></i></div>
+    <div class="bar top"></div><div class="bar bottom"></div>
+    <div id="marks"></div>
+    <p id="goal"></p>
+    <p id="hint"></p>
+    <div id="hearts"></div>
+    <div id="breath"><i></i></div>
+    <div id="panel"><p id="cue"></p><div id="gauges"></div></div>
+    <p id="sub" role="status"></p>
+    <p id="skip"><kbd>Enter</kbd> 넘기기</p>
+    <div id="card"><p></p><h2></h2></div>
+  </div>
+  <p id="talk" role="status"></p>
   <main id="menu"></main>
   <script type="module" src="/src/main.ts"></script>
 </body>

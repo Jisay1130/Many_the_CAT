@@ -8,17 +8,23 @@ import '@fontsource/gowun-batang/700.css';
 import '@fontsource/ibm-plex-sans-kr/400.css';
 import '@fontsource/ibm-plex-sans-kr/600.css';
 import './style.css';
-import { createWorld } from './world';
+import { createWorld, glowTexture } from './world';
 import { Cat } from './cat';
 import { Worm } from './worm';
 import { Footprints, Particles } from './fx';
 import { Sound } from './audio';
 import { Hud } from './hud';
-import { NO_INPUT, RULES, createSim, nearestPlant, step, type GameEvent, type Input, type Sim } from './sim';
-import { buy, load, newSave, settle, store, type UpgradeId } from './save';
+import { Score, type Mood } from './score';
+import { Talk } from './story/talk';
+import { Crowd, Thumper, figureGeometry } from './story/props';
+import { Director } from './story/director';
+import { CHAPTER_TEXT, VISIONS } from './story/script';
+import type { StoryInput } from './story/stage';
+import { NO_INPUT, RULES, createSim, nearestPlant, rulesFor, step, storyRules, type GameEvent, type Input, type Sim } from './sim';
+import { buy, finishChapter, load, newSave, settle, store, type UpgradeId } from './save';
 import { SHELTER, START, clamp, heightAt, lerp, normalAt } from './terrain';
 
-type Screen = 'title' | 'play' | 'pause' | 'end';
+type Screen = 'title' | 'play' | 'pause' | 'end' | 'story';
 const CAT_SCALE = 1.3;
 
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('view') as HTMLCanvasElement, antialias: false, powerPreference: 'high-performance' });
@@ -33,21 +39,34 @@ const cat = new Cat(), worm = new Worm(), dust = new Particles(), prints = new F
 cat.addTo(world.scene);
 cat.root.scale.setScalar(CAT_SCALE);
 world.scene.add(worm.group, dust.points, prints.mesh);
-const sound = new Sound(), hud = new Hud();
+const sound = new Sound(), hud = new Hud(), score = new Score(sound), talk = new Talk(), thumper = new Thumper();
+thumper.group.visible = false;
+world.scene.add(thumper.group);
 
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
-composer.addPass(new RenderPass(world.scene, cam));
+const renderPass = new RenderPass(world.scene, cam);
+composer.addPass(renderPass);
 const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.34, 0.55, 1.0);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 const grade = new ShaderPass({
-  uniforms: { tDiffuse: { value: null }, uT: { value: 0 }, uDanger: { value: 0 } },
+  uniforms: { tDiffuse: { value: null }, uT: { value: 0 }, uDanger: { value: 0 }, uMono: { value: 0 }, uSpice: { value: 0 }, uPain: { value: 0 }, uWarp: { value: 0 }, uFade: { value: 0 }, uNight: { value: 0 } },
   vertexShader: `varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }`,
-  fragmentShader: `varying vec2 v; uniform sampler2D tDiffuse; uniform float uT,uDanger;
+  fragmentShader: `varying vec2 v; uniform sampler2D tDiffuse; uniform float uT,uDanger,uMono,uSpice,uPain,uWarp,uFade,uNight;
     float h(vec2 p){ return fract(sin(dot(mod(p,511.)+uT*37.,vec2(12.9898,78.233)))*43758.5453); }
-    void main(){ vec3 c=texture2D(tDiffuse,v).rgb; vec2 q=v-.5; float r=dot(q,q);
+    void main(){ vec2 q=v-.5; float r=dot(q,q), rl=sqrt(r)+1e-4;
+      // 목소리의 물결, 캣닢의 아지랑이, 고통의 일그러짐
+      vec2 w=q/rl*sin(rl*46.-uT*9.)*.011*uWarp*smoothstep(0.,.12,rl);
+      w+=vec2(sin(v.y*15.+uT*2.1),cos(v.x*13.+uT*1.7))*.0055*uSpice;
+      w+=-q*r*.35*uPain*(.7+.3*sin(uT*11.));
+      vec2 p=v+w; vec3 c=texture2D(tDiffuse,p).rgb;
+      float ab=.004*uSpice+.007*uPain*r*4.+.006*uWarp; if(ab>.0002){ c.r=texture2D(tDiffuse,p+q*ab*2.).r; c.b=texture2D(tDiffuse,p-q*ab*2.).b; }
       float l=dot(c,vec3(.3,.59,.11)); c=mix(c*vec3(.96,.98,1.07),c*vec3(1.05,1.,.93),smoothstep(.1,.7,l));
-      c*=1.-r*.62; c=mix(c,c*vec3(1.1,.62,.55),smoothstep(.12,.5,r)*uDanger); c+=(h(gl_FragCoord.xy)-.5)*.014; gl_FragColor=vec4(c,1.); }`,
+      if(uSpice>.003){ vec3 g=texture2D(tDiffuse,p+vec2(.016,.007)*uSpice).rgb; c=mix(c,max(c,g),.5*uSpice); float s=h(floor(gl_FragCoord.xy/2.5)+floor(uT*3.)); c=mix(c,(c*.8+dot(c,vec3(.33))*.5)*vec3(1.3,.98,.56),.72*uSpice)+vec3(1.,.72,.25)*step(.9985,s)*uSpice; }
+      if(uMono>.003){ float m=dot(c,vec3(.36,.5,.14)); m=smoothstep(.02,.93,m); c=mix(c,vec3(m)*vec3(1.,1.,1.015),uMono); }
+      c=mix(c,c*vec3(.6,.9,1.26),uNight*.6*(1.-smoothstep(.25,.9,c.r-c.b)));
+      c=mix(c,c*vec3(1.35,.5,.3)+vec3(.24,.02,0.)*smoothstep(.05,.4,r),uPain*.62);
+      c*=1.-r*.62; c=mix(c,c*vec3(1.1,.62,.55),smoothstep(.12,.5,r)*uDanger); c+=(h(gl_FragCoord.xy)-.5)*.014; c*=1.-uFade; gl_FragColor=vec4(c,1.); }`,
 });
 composer.addPass(grade);
 
@@ -67,20 +86,45 @@ resize();
 const fill = new THREE.DirectionalLight(0xffdcc0, 0.75);
 world.scene.add(fill, fill.target);
 
+// 3장 끝에 가방을 둘러싸는 모래고양이들
+const watchers = new Crowd(Array.from({ length: 34 }, (_, i) => {
+  const f = Math.atan2(-1, 1) + Math.PI + (i / 33 - 0.5) * 4.1, r = 6.6 + (i % 3) * 1.5, x = SHELTER.x + Math.sin(f) * r, z = SHELTER.z + Math.cos(f) * r;
+  return { x, y: heightAt(x, z), z, face: f + Math.PI, s: 1.7 + Math.sin(i * 7) * 0.2 };
+}), figureGeometry(), new THREE.MeshStandardMaterial({ color: 0x4a3a30, roughness: 0.95 }), 0x2f8fff);
+watchers.group.visible = false; world.scene.add(watchers.group);
+
+// 환각 속에서 비치는 벌레
+const ghost = new THREE.Group();
+for (let i = 0; i < 12; i++) ghost.add(new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffb03a, transparent: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, fog: false })));
+ghost.visible = false; ghost.renderOrder = 9;
+world.scene.add(ghost);
+
 // ── 입력 (한글 입력 상태에서도 동작하도록 key 대신 code를 쓴다) ──
 const keys = new Set<string>();
-let meowQueued = false;
+let meowQueued = false, thumperQueued = false;
+const pressed = new Set<string>();
 addEventListener('keydown', (e) => {
+  if (screen === 'story') {
+    if (e.code === 'Escape' || e.code === 'KeyP') { if (!e.repeat) pause(); return; }
+    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+    if (e.repeat) return;
+    keys.add(e.code); pressed.add(e.code);
+    if (e.code === 'Enter' || e.code === 'NumpadEnter' || (e.code === 'Space' && director.phase !== 'play')) director.skip();
+    if (e.code === 'KeyM') sound.toggle();
+    return;
+  }
   if (screen !== 'play') { if (screen === 'pause' && e.code === 'Escape' && !e.repeat) { hud.hideMenu(); resume(); } return; }
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   keys.add(e.code);
   if (e.repeat) return;
   if (e.code === 'KeyQ') meowQueued = true;
+  if (e.code === 'KeyF') thumperQueued = true;
+  if (e.code === 'Enter' && sim.phase === 'won') talk.skip();
   if (e.code === 'KeyM') hud.toast(sound.toggle() ? '소리를 껐습니다' : '소리를 켰습니다', 1.5);
   if (e.code === 'Escape' || e.code === 'KeyP') pause();
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
-addEventListener('blur', () => { keys.clear(); if (screen === 'play') pause(); });
+addEventListener('blur', () => { keys.clear(); if (screen === 'play' || screen === 'story') pause(); });
 const canvas = renderer.domElement;
 let yaw = 0, pitch = 0.2, looked = 0, dragging = false, zoom = 4.6;
 const lock = () => { try { void (canvas.requestPointerLock() as unknown as Promise<void> | undefined)?.catch?.(() => {}); } catch { /* 끌어서 돌리기로 대신한다 */ } };
@@ -98,14 +142,26 @@ function readInput(): Input {
   const on = (...c: string[]) => c.some((k) => keys.has(k));
   const f = Number(on('KeyW', 'ArrowUp')) - Number(on('KeyS', 'ArrowDown')), r = Number(on('KeyD', 'ArrowRight')) - Number(on('KeyA', 'ArrowLeft'));
   const l = Math.hypot(f, r) || 1, s = Math.sin(yaw), c = Math.cos(yaw);
-  const meow = meowQueued; meowQueued = false;
-  return { mx: (s * f - c * r) / l, mz: (c * f + s * r) / l, run: on('ShiftLeft', 'ShiftRight'), loaf: on('Space'), harvest: on('KeyE'), meow };
+  const meow = meowQueued, plant = thumperQueued; meowQueued = thumperQueued = false;
+  return { mx: (s * f - c * r) / l, mz: (c * f + s * r) / l, run: on('ShiftLeft', 'ShiftRight'), loaf: on('Space'), harvest: on('KeyE'), meow, thumper: plant };
+}
+function storyInput(): StoryInput {
+  const on = (...c: string[]) => c.some((k) => keys.has(k)), hit = (...c: string[]) => c.some((k) => pressed.has(k));
+  const out: StoryInput = {
+    ax: Number(on('KeyD', 'ArrowRight')) - Number(on('KeyA', 'ArrowLeft')), ay: Number(on('KeyW', 'ArrowUp')) - Number(on('KeyS', 'ArrowDown')),
+    space: on('Space'), tap: hit('Space'), down: on('ShiftLeft', 'ShiftRight', 'ControlLeft'), hold: on('KeyE'), voice: hit('KeyQ'),
+    side: hit('KeyA', 'ArrowLeft') ? -1 : hit('KeyD', 'ArrowRight') ? 1 : hit('KeyS', 'ArrowDown') ? 0 : null,
+  };
+  pressed.clear();
+  return out;
 }
 
 // ── 상태 ──
 let screen: Screen = 'title', sim: Sim = createSim(1);
 let time = 0, shake = 0, endT = 0, fade = 0, digT = 0, trailT = 0, strike = 0, mound = 0, pulseT = 0, landed = false, titleT = 5, gaze = 0;
 const seen = new Set<string>();
+/** 지금 진행하는 이야기 장. 자유 탐험이면 -1 */
+let chapter = -1, vision = 0, paused: Screen = 'play', mood: Mood = 'none';
 let save = load(), kept = 0, stored = true;
 cat.setScarf(save.up.suit > 0);
 const look = new THREE.Vector3(), camPos = new THREE.Vector3(), tmp = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
@@ -113,9 +169,44 @@ const tilt = new THREE.Quaternion(), spin = new THREE.Quaternion();
 
 function once(id: string, html: string, sec = 6) { if (!seen.has(id)) { seen.add(id); hud.toast(html, sec); } }
 
+const grades = grade.uniforms as Record<'uMono' | 'uSpice' | 'uPain' | 'uWarp' | 'uFade' | 'uDanger' | 'uNight', { value: number }>;
+const director = new Director({ cam, cat, dust, renderer, sound, score, talk, grade: grades, env: world.scene.environment!, nightEnv: world.nightEnv }, {
+  scene(s) {
+    renderPass.scene = s ?? world.scene;
+    if (s) return;
+    // 사막으로 돌아온다
+    renderer.toneMappingExposure = 0.86; cam.fov = 46; cam.updateProjectionMatrix();
+    dust.ground = heightAt; dust.clear(); world.scene.add(dust.points); cat.addTo(world.scene);
+    cat.root.scale.setScalar(CAT_SCALE); cat.root.rotation.set(0, 0, 0); cat.setSuit(false);
+  },
+  desert() { director.close(); begin(); },
+  won: (i) => { director.close(); chapterDone(i); },
+  lost(i, title, text) { director.close(); toDesert(); screen = 'end'; hud.lost(title, text, () => startChapter(i, true), openStory); },
+});
+function toDesert() { chapter = -1; talk.clear(); talk.show(true); watchers.group.visible = false; grade.uniforms.uNight.value = 0; dust.uniforms.uTint.value.setRGB(1, 1, 1); world.night(false); score.play('none'); sound.scene(0, 0); sound.update(0, 0, false); thumper.group.visible = false; worm.group.visible = false; cat.setSuit(false); cat.setBlue(blueness()); cat.setScarf(save.up.suit > 0); hud.show(false); grades.uSpice.value = grades.uWarp.value = grades.uDanger.value = 0; }
+/** 이야기를 볼수록, 탐험을 거듭할수록 눈이 파래진다 */
+const blueness = () => clamp(Math.max(save.story / 6, (save.stage - 1) / 8), 0, 1);
+function startChapter(i: number, again = false) {
+  sound.start(); toDesert(); chapter = i; hud.hideMenu(); keys.clear(); pressed.clear();
+  if (i === 2 && again) { begin(); return; }
+  screen = 'story'; director.open(i, again);
+}
+function chapterDone(i: number) {
+  const gift = finishChapter(save, i), ok = store(save);
+  // 3장은 밤의 가방 앞에 머문 채로 결과를 보여 준다
+  if (i === 2) chapter = -1; else toDesert();
+  screen = 'end';
+  hud.chapterEnd(i, gift, ok, i + 1 < CHAPTER_TEXT.length ? () => startChapter(i + 1) : null, openStory);
+}
+function openStory() { toDesert(); screen = 'title'; titleT = 5; hud.chapters(save.story, (i) => startChapter(i), toTitle); }
+function beginFree() { toDesert(); begin(); }
+
 function begin() {
   sound.start();
-  sim = createSim((Math.random() * 1e9) | 0, save.stage, save.up);
+  const story = chapter === 2; talk.open(chapter); talk.say('start');
+  sim = createSim((Math.random() * 1e9) | 0, story ? 1 : save.stage, save.up, story ? storyRules(save.up) : rulesFor(save.stage, save.up));
+  world.night(story); grade.uniforms.uNight.value = story ? 1 : 0; cat.setSuit(story); cat.setScarf(!story && save.up.suit > 0); cat.setBlue(story ? 0.2 : blueness());
+  score.play('desert'); vision = 0; thumper.group.visible = false; hud.goal(sim.rules.goal); renderer.toneMappingExposure = story ? 0.92 : 0.86; dust.uniforms.uTint.value.setRGB(...(story ? [0.3, 0.42, 0.66] : [1, 1, 1]) as [number, number, number]);
   screen = 'play'; endT = 0; landed = false; strike = 0; mound = 0;
   yaw = Math.atan2(SHELTER.x - START.x, SHELTER.z - START.z) + 0.3; pitch = 0.17;
   sim.cat.heading = yaw;
@@ -129,30 +220,32 @@ function begin() {
   cat.setVisible(true); cat.root.scale.setScalar(CAT_SCALE);
   snapCamera();
   lock();
-  once('start', '<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>로 걷습니다. 나침반의 노란 표시가 캣닢입니다', 8);
+  if (story) { seen.clear(); hud.toast(`캣닢 ${sim.rules.goal}개로 버티며 우유의 가방이 있는 분홍 빛기둥까지 걸어가세요`, 8); seen.add('start'); }
+  else once('start', '<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>로 걷습니다. 나침반의 노란 표시가 캣닢입니다', 8);
 }
 /** 탐험 결과를 바로 저장한다. 결과 화면 전에 창을 닫아도 남는다. */
-function finish() { kept = settle(save, sim.phase === 'won', sim.catnip, sim.time); stored = store(save); }
+function finish() { if (chapter >= 0) return; kept = settle(save, sim.phase === 'won', sim.catnip, sim.time); stored = store(save); }
 function openBag(focus?: UpgradeId) {
   hud.bag(save, (id) => {
     if (buy(save, id)) { store(save); sound.start(); sound.harvest(); cat.setScarf(save.up.suit > 0); cat.lick(); }
     openBag(id);
-  }, begin, () => { save = newSave(); store(save); cat.setScarf(false); toTitle(); }, focus);
+  }, beginFree, () => { save = newSave(); store(save); cat.setScarf(false); toTitle(); }, focus);
 }
-function toTitle() { screen = 'title'; titleT = 5; cat.setVisible(true); cat.root.scale.setScalar(CAT_SCALE); hud.title(save, begin, () => openBag()); }
-function quit() { finish(); worm.group.visible = false; world.sand.uStrike.value.w = 0; hud.show(false); toTitle(); }
-function pause() { if (screen !== 'play') return; screen = 'pause'; keys.clear(); document.exitPointerLock?.(); sound.update(0, 0, false); hud.pause(resume, quit); }
-function resume() { screen = 'play'; lock(); }
+function toTitle() { toDesert(); renderer.toneMappingExposure = 0.86; screen = 'title'; titleT = 5; cat.setVisible(true); cat.root.scale.setScalar(CAT_SCALE); hud.title(save, { story: () => startChapter(Math.min(save.story, CHAPTER_TEXT.length - 1)), chapters: openStory, free: beginFree, bag: () => openBag() }); }
+function quit() { if (director.active) { director.close(); toTitle(); return; } finish(); worm.group.visible = false; world.sand.uStrike.value.w = 0; hud.show(false); toTitle(); }
+function pause() { if (screen !== 'play' && screen !== 'story') return; paused = screen; mood = score.mood; talk.show(false); screen = 'pause'; score.play('none'); sound.scene(0, 0); keys.clear(); document.exitPointerLock?.(); sound.update(0, 0, false); hud.pause(resume, quit, chapter); }
+function resume() { screen = paused; keys.clear(); pressed.clear(); talk.show(true); score.play(mood); if (screen === 'play') lock(); }
 
 function handle(e: GameEvent) {
   const w = sim.worm, c = sim.cat;
   switch (e) {
-    case 'meow': sound.meow(); cat.meow(); world.pulse(c.x + Math.sin(c.heading) * sim.rules.meowRange, c.z + Math.cos(c.heading) * sim.rules.meowRange, 2); break;
+    case 'meow': sound.voice(); cat.meow(); grades.uWarp.value = 0.8; world.pulse(c.x + Math.sin(c.heading) * sim.rules.meowRange, c.z + Math.cos(c.heading) * sim.rules.meowRange, 2); break;
     case 'heard': sound.alert(); once('heard', '벌레가 들었습니다. 멈추고, 살금살금 옆으로 비켜나세요'); break;
     case 'telegraph': shake = Math.max(shake, 0.25); break;
     case 'breach': sound.breach(); dust.burst(w.x, w.z); landed = false; shake = Math.max(shake, clamp(1.5 - Math.hypot(w.x - c.x, w.z - c.z) / 50, 0.15, 1.3)); break;
     case 'harvested': {
-      sound.harvest(); cat.lick();
+      sound.harvest(); cat.lick(); sound.whisper();
+      vision = 5; if (chapter === 2) talk.say(sim.catnip); else hud.whisper(VISIONS[(Math.random() * VISIONS.length) | 0]); once('vision', '캣닢 환각: 잠시 모래 속 벌레가 보입니다', 5);
       const p = sim.plants.findIndex((q, i) => q.taken && world.plants[i].visible);
       if (p >= 0) {
         world.plants[p].visible = false;
@@ -162,7 +255,7 @@ function handle(e: GameEvent) {
           dust.emit({ x, y: y + 0.3 + Math.random() * 0.8, z, vx: Math.cos(a) * v, vy: 0.6 + Math.random() * 2.2, vz: Math.sin(a) * v, size: 0.05 + Math.random() * 0.09, life: 0.8 + Math.random() * 1.2, alpha: 1, color: 0xffb52e, g: -0.8, glow: 1 });
         }
       }
-      if (sim.catnip === RULES.goal) hud.toast('이제 분홍 빛기둥으로 돌아갈 수 있습니다. 더 캐면 가방에 더 많이 넣습니다', 8);
+      if (sim.catnip === sim.rules.goal) hud.toast('이제 분홍 빛기둥으로 돌아갈 수 있습니다. 더 캐면 가방에 더 많이 넣습니다', 8);
       else once('dug', '캐는 소리도 벌레를 부릅니다. 바로 자리를 옮기세요');
       break;
     }
@@ -172,7 +265,11 @@ function handle(e: GameEvent) {
       hud.toast('물을 마셨습니다', 2.5);
       break;
     }
-    case 'needMore': hud.toast(`캣닢이 ${RULES.goal - sim.catnip}개 더 필요합니다`, 4); break;
+    case 'needMore': hud.toast(`캣닢이 ${sim.rules.goal - sim.catnip}개 더 필요합니다`, 4); break;
+    case 'planted': { const q = sim.thumper!; thumper.group.visible = true; thumper.group.position.set(q.x, heightAt(q.x, q.z), q.z); sound.dig(); hud.toast('쿵쿵이가 울리는 동안 벌레는 매니의 소리를 듣지 못합니다. 멀리 달아나세요', 6); break; }
+    case 'thump': { const q = sim.thumper; if (q) { thumper.thump(); sound.thump(); world.pulse(q.x, q.z, 1.4); dust.puff(q.x, q.z, 6, 1.1); } break; }
+    case 'thumperGone': thumper.group.visible = false; break;
+    case 'noThumper': hud.toast(sim.thumpers > 0 ? '쿵쿵이는 모래에만 꽂을 수 있습니다' : '쿵쿵이는 탐험마다 하나뿐입니다', 3); break;
     case 'edge': hud.toast('이 너머는 모래 폭풍입니다', 3); break;
     case 'won': sound.win(); finish(); break;
     case 'swallowed': case 'parched': sound.lose(); finish(); break;
@@ -265,6 +362,14 @@ function updateGame(dt: number) {
   }
   if (w.state === 'breach') { worm.pose(w.x, w.z, w.dirX, w.dirZ, w.t, time); landing(w.x, w.z, w.dirX, w.dirZ, w.t); } else worm.pose(0, 0, 1, 0, -1, time);
 
+  // 캣닢 환각: 모래를 뚫고 벌레의 몸이 금빛으로 비친다
+  vision = Math.max(0, vision - dt);
+  grades.uSpice.value += (clamp(vision / 1.5, 0, 1) * 0.6 - grades.uSpice.value) * (1 - Math.exp(-dt * 3));
+  grades.uWarp.value *= Math.exp(-dt * 1.7);
+  ghost.visible = grades.uSpice.value > 0.04 && under;
+  if (ghost.visible) ghost.children.forEach((s, i) => { const x = w.x - Math.sin(w.heading) * i * 2.4, z = w.z - Math.cos(w.heading) * i * 2.4; s.position.set(x, heightAt(x, z) + Math.sin(time * 3 - i * 0.6) * 0.5, z); s.scale.setScalar((6.5 - i * 0.28) * clamp(dist / 30, 0.25, 1)); (s as THREE.Sprite).material.opacity = grades.uSpice.value * (0.62 - i * 0.03) * clamp(dist / 22, 0.15, 1); });
+  thumper.update(dt);
+
   // 매니
   if (w.caught) {
     worm.mouth(tmp);
@@ -299,6 +404,7 @@ function updateGame(dt: number) {
     if (!c.onRock) once('sand', '<kbd>Shift</kbd>로 우다다하면 빠르지만, 진동이 점선을 넘으면 벌레가 듣습니다');
     const near = nearestPlant(sim, 2.4);
     hud.prompt(near && c.mode !== 'harvest' ? '<kbd>E</kbd> 길게 눌러 캣닢 캐기' : near ? `캐는 중 ${Math.floor(near.progress * 100)}%` : '');
+    if (chapter === 2 && sim.time > 14) once('thumper', '<kbd>F</kbd>로 쿵쿵이를 꽂으면 벌레를 그쪽으로 부를 수 있습니다', 7);
     if (sim.water < 25) once('dry', '물이 부족합니다. 바위 위 물그릇을 찾으세요');
   } else hud.prompt('');
 
@@ -318,7 +424,7 @@ function updateGame(dt: number) {
     if (w.caught) { want = 27; pitch += (0.1 - pitch) * dt * 3; ky = 8.5; }
     else if (sim.phase === 'won') {
       const f = world.shelter.rotation.y + Math.PI + 0.22, d = Math.atan2(Math.sin(f - yaw), Math.cos(f - yaw));
-      yaw += d * (1 - Math.exp(-dt * 2.8)); pitch += (0.12 - pitch) * dt * 3; want = 8.2; ky = 1.1;
+      yaw += d * (1 - Math.exp(-dt * 2.8)); pitch += (0.12 - pitch) * dt * 3; want = watchers.group.visible ? 13 : 8.2; ky = watchers.group.visible ? 2 : 1.1;
     }
   }
   const px = sim.phase === 'won' ? cat.root.position.x : c.x, pz = sim.phase === 'won' ? cat.root.position.z : c.z;
@@ -345,8 +451,16 @@ function updateGame(dt: number) {
   if (playing) hud.show(sim.phase === 'play');
   if (playing && sim.phase === 'play') hud.update(sim, yaw, near, dt);
 
-  if (playing && sim.phase !== 'play' && endT > (sim.phase === 'won' ? 4.4 : w.caught ? 3.3 : 2.2)) {
-    screen = 'end'; document.exitPointerLock?.(); hud.show(false); hud.end(sim, save, kept, stored, openBag, begin);
+  // 3장의 끝: 가방 속 쪽지를 읽고, 모래고양이들에게 발견된다
+  if (chapter === 2 && playing) {
+    talk.update(dt);
+    if (sim.phase === 'won' && endT > 2) { if (!cat.wearing) cat.setScarf(true, true); talk.say('note'); }
+    watchers.group.visible = sim.phase === 'won' && endT > 2.6 && talk.left <= 1; if (watchers.group.visible) watchers.update(time, 0.15);
+  }
+  if (playing && sim.phase !== 'play' && !(chapter === 2 && talk.busy && sim.phase === 'won') && endT > (sim.phase === 'won' ? 4.4 : w.caught ? 3.3 : 2.2)) {
+    screen = 'end'; document.exitPointerLock?.(); hud.show(false);
+    if (chapter === 2) { if (sim.phase === 'won') chapterDone(2); else hud.end(sim, save, 0, true, openStory, () => startChapter(2, true), true); return; }
+    hud.end(sim, save, kept, stored, () => { toDesert(); openBag(); }, beginFree);
   }
 }
 
@@ -358,6 +472,8 @@ function frame(step: number) {
   const dt = clamp(step, 0, 0.05);
   if (screen !== 'pause') {
     time += dt;
+    score.update();
+    if (screen === 'story') { grades.uWarp.value *= Math.exp(-dt * 1.7); director.update(dt, time, storyInput()); dust.update(dt); composerFrame(dt); return; }
     if (screen === 'title') updateTitle(dt); else updateGame(dt);
     ambient(dt);
     cat.updateScarf(dt, time);
@@ -367,8 +483,13 @@ function frame(step: number) {
     beam.visible = screen !== 'title' && sim.phase !== 'won';
     if (fade > 0) hud.dark((fade = Math.max(0, fade - dt)));
   }
+  if (director.active) { composerFrame(0); return; }
   fill.position.copy(cam.position); fill.position.y += 1.5; fill.target.position.copy(look);
+  composerFrame(dt);
+}
+function composerFrame(dt: number) {
   grade.uniforms.uT.value = (time * 7) % 10;
+  dust.uniforms.uH.value = renderer.domElement.height / (2 * Math.tan((cam.fov * Math.PI) / 360));
   composer.render(dt);
 }
 function loop(now: number) {
@@ -380,5 +501,5 @@ function loop(now: number) {
 }
 
 toTitle();
-if (import.meta.env.DEV) Object.assign(window, { __dune: { world, cat, bloom, composer, dust, get save() { return save; }, get sim() { return sim; }, get screen() { return screen; }, frame, cam, renderer, view: (y: number, p: number, z: number) => { yaw = y; pitch = p; zoom = z; looked = 99; } } });
+if (import.meta.env.DEV) Object.assign(window, { __dune: { director, startChapter, score, sound, grades, world, cat, bloom, composer, dust, get save() { return save; }, get sim() { return sim; }, get screen() { return screen; }, frame, cam, renderer, view: (y: number, p: number, z: number) => { yaw = y; pitch = p; zoom = z; looked = 99; } } });
 requestAnimationFrame(loop);

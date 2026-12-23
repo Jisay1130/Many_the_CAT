@@ -40,13 +40,21 @@ function noiseTexture() {
 }
 
 const skyColor = /* glsl */ `
+uniform float uNight,uStorm;
 vec3 skyColor(vec3 d, vec3 sun){
   float y=max(d.y,0.); float s=max(dot(d,sun),0.);
   vec3 c=mix(vec3(1.02,.58,.29),vec3(.86,.47,.36),smoothstep(0.,.11,y));
   c=mix(c,vec3(.36,.38,.52),smoothstep(.06,.34,y));
   c=mix(c,vec3(.07,.16,.34),smoothstep(.24,.8,y));
   c+=vec3(1.,.55,.24)*(pow(s,7.)*.42+pow(s,60.)*.5);
+  vec3 n=mix(vec3(.13,.21,.32),vec3(.012,.03,.085),smoothstep(0.,.5,y))+vec3(.3,.45,.62)*(pow(s,9.)*.16+pow(s,120.)*.4);
+  c=mix(c,n,uNight);
+  c=mix(c,mix(vec3(.46,.235,.11),vec3(.10,.05,.035),smoothstep(0.,.55,y)),uStorm);
   return c; }`;
+
+/** 시간대와 날씨. 하늘 셰이더가 함께 쓴다 */
+export interface Sky { mesh: THREE.Mesh; uniforms: { uNight: { value: number }; uStorm: { value: number }; uTime: { value: number } } }
+export type SandUniforms = World['sand'];
 
 export interface World {
   scene: THREE.Scene;
@@ -57,7 +65,12 @@ export interface World {
     uMoundDir: { value: THREE.Vector2 };
     uStrike: { value: THREE.Vector4 };
     uPulse: { value: THREE.Vector4[] };
+    /** 벌레의 입이 여는 구덩이: x, z, 반지름, 깊이 */
+    uPit: { value: THREE.Vector4 };
   };
+  night(on: boolean): void;
+  /** 밤하늘을 구운 반사광 */
+  nightEnv(): THREE.Texture;
   plants: THREE.Group[];
   bowlWater: THREE.Mesh[];
   shelter: THREE.Group;
@@ -65,16 +78,14 @@ export interface World {
   update(dt: number, t: number, focus: THREE.Vector3): void;
 }
 
-export function createWorld(renderer: THREE.WebGLRenderer): World {
-  const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(0xdc9160, 0.0046);
+let noiseMap: { value: THREE.Texture } | null = null;
+export const sharedNoise = () => (noiseMap ??= { value: noiseTexture() });
 
-  const uNoise = { value: noiseTexture() };
-
-  // ── 하늘 ──
+export function createSky(): Sky {
+  const uNoise = sharedNoise();
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { uSun: { value: SUN_DIR }, uTime: { value: 0 }, uNoise },
+    uniforms: { uSun: { value: SUN_DIR }, uTime: { value: 0 }, uNight: { value: 0 }, uStorm: { value: 0 }, uNoise },
     vertexShader: `varying vec3 vD; void main(){ vD=position; gl_Position=projectionMatrix*vec4(mat3(modelViewMatrix)*position,1.); gl_Position.z=gl_Position.w*.99999; }`,
     fragmentShader: `varying vec3 vD; uniform vec3 uSun; uniform float uTime; ${GLSL_NOISE} ${skyColor}
       float moon(vec3 d, vec3 m, float r, out float lit){
@@ -82,28 +93,37 @@ export function createWorld(renderer: THREE.WebGLRenderer): World {
         vec3 n=normalize(q/r-m*sqrt(1.-e*e)); lit=smoothstep(-.1,.7,dot(n,uSun)*.8+.25);
         lit*=.72+.4*fbm(q.xy/r*3.+m.xz*9.); return smoothstep(1.,.96,e); }
       void main(){ vec3 d=normalize(vD); vec3 c=skyColor(d,uSun);
-        float disc=smoothstep(.99915,.9994,dot(d,uSun)); c+=vec3(1.,.8,.5)*disc*7.;
-        float band=fbm(vec2(atan(d.x,d.z)*3.+uTime*.004,d.y*26.));
-        c=mix(c,vec3(1.,.71,.5),smoothstep(.48,.8,band)*smoothstep(.02,.1,d.y)*smoothstep(.5,.12,d.y)*.4);
-        float l; float m=moon(d,normalize(vec3(.62,.42,-.62)),.085,l); c=mix(c,c*.72+vec3(.98,.82,.7)*l*.8,m*.9);
-        m=moon(d,normalize(vec3(.84,.5,-.38)),.03,l); c=mix(c,c*.72+vec3(.8,.84,.95)*l*.8,m*.9);
-        float st=step(.9975,h21(floor(d.xz/(.25+d.y)*210.))); c+=st*smoothstep(.45,.9,d.y)*.35;
+        float disc=smoothstep(.99915,.9994,dot(d,uSun)); c+=mix(vec3(1.,.8,.5)*7.,vec3(.8,.9,1.)*1.6,uNight)*disc*(1.-uStorm);
+        float band=fbm(vec2(d.x*6.+d.z*2.5+uTime*.004,d.y*26.));
+        c=mix(c,vec3(1.,.71,.5),smoothstep(.48,.8,band)*smoothstep(.02,.1,d.y)*smoothstep(.5,.12,d.y)*.4*(1.-uNight*.85)*(1.-uStorm));
+        float l; float m=moon(d,normalize(vec3(.62,.42,-.62)),.085,l); c=mix(c,c*.72+vec3(.98,.82,.7)*l*(.8+uNight*.5),m*.9*(1.-uStorm));
+        m=moon(d,normalize(vec3(.84,.5,-.38)),.03,l); c=mix(c,c*.72+vec3(.8,.84,.95)*l*(.8+uNight*.6),m*.9*(1.-uStorm));
+        float st=step(.9975,h21(floor(d.xz/(.25+d.y)*210.))); c+=st*(smoothstep(.45,.9,d.y)*.35+uNight*smoothstep(.05,.4,d.y)*.9)*(1.-uStorm);
         gl_FragColor=vec4(c,1.); }`,
   });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(10, 48, 32), skyMat);
   sky.frustumCulled = false;
   sky.renderOrder = -10;
 
+  return { mesh: sky, uniforms: skyMat.uniforms as unknown as Sky['uniforms'] };
+}
+
+/** 하늘 빛을 장면 전체의 은은한 반사광으로 굽는다 */
+export function bakeSky(renderer: THREE.WebGLRenderer, sky: Sky, groundColor: number): THREE.Texture {
+  const home = sky.mesh.parent;
   const envScene = new THREE.Scene();
-  envScene.add(sky);
+  envScene.add(sky.mesh);
   const ground = new THREE.Mesh(new THREE.CircleGeometry(9, 32).rotateX(-Math.PI / 2).translate(0, -0.6, 0),
-    new THREE.MeshBasicMaterial({ color: 0xb87a4c }));
+    new THREE.MeshBasicMaterial({ color: groundColor }));
   envScene.add(ground);
   const pm = new THREE.PMREMGenerator(renderer);
-  scene.environment = pm.fromScene(envScene, 0.02).texture;
-  scene.environmentIntensity = 0.62;
+  const out = pm.fromScene(envScene, 0.02).texture;
   pm.dispose();
-  scene.add(sky);
+  home?.add(sky.mesh);
+  return out;
+}
+
+export function createSun() {
 
   // ── 빛 ──
   const sun = new THREE.DirectionalLight(0xffc68a, 4.1);
@@ -114,16 +134,25 @@ export function createWorld(renderer: THREE.WebGLRenderer): World {
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.09;
   sun.shadow.radius = 1.3;
-  scene.add(sun, sun.target);
-  scene.add(new THREE.HemisphereLight(0x9fb4dc, 0xc98a5a, 0.75));
+  return sun;
+}
 
-  // ── 모래 ──
+/** 그림자 떨림을 막기 위해 텍셀 단위로 맞춘다 */
+export function aimSun(sun: THREE.DirectionalLight, focus: THREE.Vector3, dir = SUN_DIR) {
+  const q = (sun.shadow.camera.right * 2) / 2048 * 8;
+  sun.target.position.set(Math.round(focus.x / q) * q, focus.y, Math.round(focus.z / q) * q);
+  sun.position.copy(sun.target.position).addScaledVector(dir, sun.shadow.camera.far * 0.44);
+}
+
+export function createSand() {
+  const uNoise = sharedNoise();
   const sand: World['sand'] = {
     uTime: { value: 0 },
     uMound: { value: new THREE.Vector4(0, 0, 0, 6) },
     uMoundDir: { value: new THREE.Vector2(0, 1) },
     uStrike: { value: new THREE.Vector4(0, 0, 0, 0) },
     uPulse: { value: Array.from({ length: PULSES }, () => new THREE.Vector4(0, 0, 0, 0)) },
+    uPit: { value: new THREE.Vector4(0, 0, 1, 0) },
   };
   const sandMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.93, metalness: 0, envMapIntensity: 0.8 });
   sandMat.onBeforeCompile = (sh) => {
@@ -131,13 +160,14 @@ export function createWorld(renderer: THREE.WebGLRenderer): World {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
         attribute float aRock; varying float vRock; varying vec3 vW; varying float vMound;
-        uniform vec4 uMound; uniform vec2 uMoundDir; uniform vec4 uStrike; uniform float uTime;
+        uniform vec4 uMound; uniform vec2 uMoundDir; uniform vec4 uStrike; uniform vec4 uPit; uniform float uTime;
         float moundAt(vec2 p){
-          vec2 r=p-uMound.xy; float al=dot(r,uMoundDir), ac=dot(r,vec2(-uMoundDir.y,uMoundDir.x));
+          vec2 r=(p-uMound.xy)/max(uMound.w,1.); float al=dot(r,uMoundDir), ac=dot(r,vec2(-uMoundDir.y,uMoundDir.x));
           float tail=al>0.?exp(-al*al/18.):exp(-al*al/340.);
           float m=exp(-ac*ac/9.)*tail*uMound.z;
           float d=length(p-uStrike.xy);
           m+=uStrike.w*(exp(-d*d/16.)*1.2+sin(d*2.6-uTime*24.)*.13*smoothstep(uStrike.z*1.5,0.,d));
+          float pd=length(p-uPit.xy)/uPit.z; m+=uPit.w*(exp(-pow((pd-1.35)*3.2,2.))*.16-smoothstep(1.3,.55,pd));
           return m; }`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
         float mh=moundAt(position.xz)*(1.-aRock);
@@ -147,11 +177,12 @@ export function createWorld(renderer: THREE.WebGLRenderer): World {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         varying float vRock; varying vec3 vW; varying float vMound;
-        uniform float uTime; uniform vec4 uStrike; uniform vec4 uPulse[${PULSES}]; ${GLSL_NOISE}
+        uniform float uTime; uniform vec4 uStrike; uniform vec4 uPit; uniform vec4 uPulse[${PULSES}]; ${GLSL_NOISE}
         float rippleH(vec2 p){
           float w=fbm(p*.12)*7.; float a=dot(p,vec2(.86,.5))*13.+w*1.6+vn(p*.9)*2.2;
           return (sin(a)*.5+.5)*(sin(a)*.5+.5)*(.45+.75*vn(p*.22+9.)); }`)
       .replace('#include <color_fragment>', `
+        if(uPit.w>0.&&length(vW.xz-uPit.xy)<uPit.z*.8) discard;
         float dist=length(vViewPosition);
         float rockE=smoothstep(.12,.38,vRock+(fbm(vW.xz*1.4)-.5)*.42);
         float big=fbm(vW.xz*.035);
@@ -179,6 +210,21 @@ export function createWorld(renderer: THREE.WebGLRenderer): World {
           float edge=exp(-pow((sd-uStrike.z)*1.3,2.))+.34*smoothstep(uStrike.z,0.,sd);
           totalEmissiveRadiance+=vec3(1.,.16,.06)*edge*1.7*uStrike.w*(.6+.4*sin(uTime*18.))*(1.-rockE); }`);
   };
+
+  return { mat: sandMat, uniforms: sand };
+}
+
+export function createWorld(renderer: THREE.WebGLRenderer): World {
+  const scene = new THREE.Scene();
+  const fog = (scene.fog = new THREE.FogExp2(0xdc9160, 0.0046));
+  const sky = createSky(), day = bakeSky(renderer, sky, 0xb87a4c);
+  let dark: THREE.Texture | null = null;
+  scene.environment = day;
+  scene.environmentIntensity = 0.62;
+  scene.add(sky.mesh);
+  const sun = createSun(), hemi = new THREE.HemisphereLight(0x9fb4dc, 0xc98a5a, 0.75);
+  scene.add(sun, sun.target, hemi);
+  const { mat: sandMat, uniforms: sand } = createSand();
 
   const N = GRID_HALF * 2 + 1;
   scene.add(gridMesh(N, 1, GRID_HALF, (i, j) => heightGrid()[j * N + i], sandMat));
@@ -208,20 +254,26 @@ export function createWorld(renderer: THREE.WebGLRenderer): World {
   scene.add(shelter);
 
   let next = 0;
+  const nightEnv = () => { const was = sky.uniforms.uNight.value; sky.uniforms.uNight.value = 1; dark ??= bakeSky(renderer, sky, 0x26303f); sky.uniforms.uNight.value = was; return dark; };
   return {
-    scene, sun, sand, plants, bowlWater, shelter,
+    scene, sun, sand, plants, bowlWater, shelter, nightEnv,
+    night(on) {
+      sky.uniforms.uNight.value = on ? 1 : 0;
+      scene.environment = on ? nightEnv() : day;
+      scene.environmentIntensity = on ? 1.1 : 0.62;
+      sun.color.set(on ? 0x7fb0ff : 0xffc68a); sun.intensity = on ? 1.45 : 4.1;
+      hemi.color.set(on ? 0x3f6cc0 : 0x9fb4dc); hemi.groundColor.set(on ? 0x1b2a48 : 0xc98a5a); hemi.intensity = on ? 0.7 : 0.75;
+      fog.color.set(on ? 0x1c3352 : 0xdc9160); fog.density = on ? 0.0062 : 0.0046;
+    },
     pulse(x, z, strength) {
       sand.uPulse.value[next].set(x, z, 0.3, strength);
       next = (next + 1) % PULSES;
     },
     update(dt, t, focus) {
       sand.uTime.value = t;
-      skyMat.uniforms.uTime.value = t;
+      sky.uniforms.uTime.value = t;
       for (const u of sand.uPulse.value) { u.z += dt * 9; u.w = Math.max(0, u.w - dt * 0.75); }
-      // 그림자 떨림을 막기 위해 텍셀 단위로 맞춘다
-      const q = 52 / 2048 * 8;
-      sun.target.position.set(Math.round(focus.x / q) * q, focus.y, Math.round(focus.z / q) * q);
-      sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 70);
+      aimSun(sun, focus);
       plants.forEach((g, i) => {
         g.rotation.z = Math.sin(t * 1.7 + i) * 0.05;
         g.rotation.x = Math.cos(t * 1.3 + i * 2) * 0.05;
@@ -268,7 +320,7 @@ function gridMesh(n: number, size: number, half: number, h: (i: number, j: numbe
 
 const rand = (i: number, k = 0) => { const v = Math.sin(i * 91.7 + k * 37.3) * 43758.5; return v - Math.floor(v); };
 
-function rockGeo(seed: number, detail = 2) {
+export function rockGeo(seed: number, detail = 2) {
   const g = new THREE.IcosahedronGeometry(1, detail);
   const p = g.attributes.position as THREE.BufferAttribute, v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
@@ -376,7 +428,7 @@ function landmarks(scene: THREE.Scene) {
   place(scoop, 64, -8, 0);
 }
 
-function catnipPlant(seed: number) {
+export function catnipPlant(seed: number) {
   const g = new THREE.Group();
   const mat = new THREE.MeshStandardMaterial({
     color: 0xf2b632, emissive: 0xe8860c, emissiveIntensity: 0.55, roughness: 0.5, side: THREE.DoubleSide,
@@ -448,7 +500,7 @@ function waterBowl(x: number, z: number, waters: THREE.Mesh[]) {
 }
 
 /** 매니가 좋아하는 분홍 가방 */
-function bagShelter() {
+export function bagShelter() {
   const g = new THREE.Group();
   const c = document.createElement('canvas');
   c.width = c.height = 64;
@@ -457,7 +509,7 @@ function bagShelter() {
   x.fillStyle = 'rgba(120,20,60,.30)';
   for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { x.beginPath(); x.arc(i * 8 + (j % 2) * 4, j * 8 + 4, 1.9, 0, 7); x.fill(); }
   const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(26, 11); tex.anisotropy = 8; tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(14, 6); tex.anisotropy = 8; tex.colorSpace = THREE.SRGBColorSpace;
   const cloth = new THREE.MeshStandardMaterial({ color: PINK, map: tex, roughness: 0.82, side: THREE.DoubleSide });
 
   // 옆으로 누운 가방: 입구(+z)는 벌어지고 뒤는 닫힌다
