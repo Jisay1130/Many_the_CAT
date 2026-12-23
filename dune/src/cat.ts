@@ -156,6 +156,10 @@ export interface Coat {
   lid: THREE.Color; eye: Iris; suit?: number;
   /** 털 껍질 수. 조연은 적게 그린다 */
   shells?: number;
+  /** 눈을 가늘게 뜬 정도와 볼의 너비 */
+  squint?: number; jowl?: number;
+  /** 밝은 데서처럼 가는 눈동자 */
+  slit?: boolean;
   /** 강아지의 몸과 얼굴을 쓴다 */
   dog?: boolean;
 }
@@ -175,11 +179,11 @@ export const SIAMESE: Coat = {
   head: (x0, y, z, nz) => { const x = Math.abs(x0), pink = headColor(x0, y, z, nz)[1] * 0.4; return { c: C(0xd8c6aa).lerp(C(0x261915), Math.max(smoothstep(0.02, 0.14, z) * smoothstep(0.17, 0.09, x), inEar(x, y))), pink }; },
   fur: 0.75, lid: C(0x261915), eye: ['#bfe6ff', '#6fb2e6', '#2f5f96'],
 };
-/** 동굴의 결투 상대: 주황 줄무늬 */
+/** 동굴의 결투 상대: 회색 고등어 줄무늬 */
 export const TABBY: Coat = {
-  body: (x, y, z) => { const w = noise2(x * 9 + 3, z * 9 + y * 6) * 2.4, s = smoothstep(0.1, 0.55, Math.sin(z * 46 + w) * smoothstep(0.16, 0.34, y)); return C(0xf3dcbc).lerp(C(0xd98236), smoothstep(0.2, 0.36, y + w * 0.02)).lerp(C(0x9c4a16), s * 0.85); },
-  head: (x0, y, z, nz) => { const x = Math.abs(x0), s = smoothstep(0.2, 0.7, Math.sin(x * 95 + noise2(x0 * 12, y * 12) * 2) * smoothstep(0.05, 0.1, y)); return { c: C(0xd98236).lerp(C(0xf6e6cf), smoothstep(0.1, 0.17, z) * smoothstep(-0.005, -0.04, y)).lerp(C(0x9c4a16), s * 0.8), pink: headColor(x0, y, z, nz)[1] }; },
-  fur: 1, lid: C(0xd98236), eye: BLUE, suit: 0.1,
+  body: (x, y, z) => { const w = noise2(x * 9 + 3, z * 9 + y * 6) * 2.4, s = smoothstep(0.1, 0.55, Math.sin(z * 46 + w) * smoothstep(0.16, 0.34, y)); return C(0xe6dfd3).lerp(C(0x8d8a86), smoothstep(0.2, 0.36, y + w * 0.02)).lerp(C(0x2c2a2b), s * 0.85); },
+  head: (x0, y, z, nz) => { const x = Math.abs(x0), s = smoothstep(0.2, 0.7, Math.sin(x * 95 + noise2(x0 * 12, y * 12) * 2) * smoothstep(0.05, 0.1, y)); return { c: C(0x8d8a86).lerp(C(0xf0eae0), smoothstep(0.1, 0.17, z) * smoothstep(-0.005, -0.04, y)).lerp(C(0x2c2a2b), s * 0.8), pink: headColor(x0, y, z, nz)[1] }; },
+  fur: 1, lid: C(0x8d8a86), eye: BLUE, suit: 0.1,
 };
 /** 투기장의 상대: 털 없는 스핑크스 */
 export const SPHYNX: Coat = {
@@ -200,10 +204,29 @@ export const KID: Coat = {
   head: (x0, y, z, nz) => { const x = Math.abs(x0); return { c: C(0xe4c594).lerp(C(0xf9eed9), smoothstep(0.08, 0.17, z) * smoothstep(0.02, -0.04, y)).lerp(C(0x8a5f39), 0.7 * smoothstep(0.012, 0.004, Math.abs(y + 0.03 - (x - 0.1) * -0.5)) * smoothstep(0.1, 0.13, x)), pink: headColor(x0, y, z, nz)[1] }; },
   fur: 1, lid: C(0xe4c594), eye: BLUE, shells: 9, suit: 0.1,
 };
-/** 짭담이: 그림자 같은 짙은 회색 */
-export const SHADOW: Coat = {
-  body: (x, y, z) => C(0x3b3d46).multiplyScalar(0.82 + 0.3 * noise2(x * 10, z * 10 + y * 8)), head: (x0, y, z, nz) => ({ c: C(0x3f414a), pink: headColor(x0, y, z, nz)[1] * 0.35 }),
-  fur: 0.85, lid: C(0x3b3d46), eye: ['#ffe970', '#dcae1c', '#7c5d0c'], shells: 9,
+/** 짭담이: 사진 속 모습 그대로, 등은 치즈색이고 얼굴 가운데와 가슴, 배, 다리는 흰 고양이 */
+const CHEESE = C(0xdb8f4a), CHEESE_DARK = C(0xb06026);
+export const JJABDAM: Coat = {
+  body: (x, y, z) => {
+    const n = (noise2(x * 22 + 7, z * 22 + y * 15) - 0.5) * 0.06, w = noise2(x * 8 + 1, z * 8 + y * 5) * 2.2;
+    if (z < -0.46) { // 꼬리: 옅은 고리 무늬, 끝은 크림색
+      const ring = smoothstep(0.1, 0.6, Math.sin(z * 62 + w)); return CHEESE.clone().lerp(CHEESE_DARK, ring * 0.75).lerp(C(0xf3dfc2), Math.max(smoothstep(-1.02, -1.1, z), (1 - ring) * 0.35));
+    }
+    // 등을 덮은 치즈색의 아래 끝. 뒷다리 앞에서 흰 배가 옆구리로 올라온다
+    const low = 0.4 + 0.17 * Math.exp(-(((z + 0.13) / 0.06) ** 2)) + 0.05 * smoothstep(0.08, 0.2, z) + n;
+    const nape = smoothstep(0.02, -0.02, z - 0.25 - (y - 0.55) * 0.5 + n);
+    const stripe = smoothstep(0.3, 0.9, Math.sin(z * 44 + w)) * 0.4;
+    return WHITE.clone().lerp(CHEESE.clone().lerp(CHEESE_DARK, stripe), smoothstep(low - 0.014, low + 0.014, y) * nape);
+  },
+  head: (x0, y, z, nz) => {
+    const x = Math.abs(x0), n = (noise2(x0 * 32 + 9, y * 24 + z * 16) - 0.5) * 0.03, pink = headColor(x0, y, z, nz)[1], front = smoothstep(0.0, 0.05, z);
+    const blaze = lerp(0.056, 0.004, smoothstep(0.015, 0.15, y)) + n * 0.7; // 코에서 이마로 좁아지는 흰 세모
+    const chin = lerp(-0.012, -0.075, smoothstep(0.07, 0.17, x)) + n;
+    const white = Math.max((1 - smoothstep(blaze - 0.007, blaze + 0.007, x)) * front * (y < 0.16 ? 1 : 0), 1 - smoothstep(chin - 0.01, chin + 0.01, y));
+    const stripe = smoothstep(0.3, 0.85, Math.sin(x * 88 + noise2(x0 * 12, y * 12) * 2)) * smoothstep(0.06, 0.11, y) * 0.45 + smoothstep(0.55, 0.95, Math.sin((y - x * 0.35) * 105)) * smoothstep(0.12, 0.15, x) * 0.4;
+    return { c: CHEESE.clone().lerp(CHEESE_DARK, clamp(stripe, 0, 1)).lerp(WHITE, white), pink };
+  },
+  fur: 1, lid: C(0xdc9c5c), eye: ['#cfd3b0', '#98a283', '#535c46'], shells: 9, squint: 0.34, jowl: 1.07, slit: true,
 };
 
 /** 사막복이 덮는 부위: 몸통과 다리 윗부분 */
@@ -375,7 +398,7 @@ function plaidTexture() {
   plaid = new THREE.CanvasTexture(c); plaid.colorSpace = THREE.SRGBColorSpace; plaid.wrapS = plaid.wrapT = THREE.RepeatWrapping; plaid.repeat.set(8, 2); plaid.anisotropy = 8; return plaid;
 }
 
-function eyeTexture([a, b, d]: Iris) {
+function eyeTexture([a, b, d]: Iris, slit = false) {
   const c = document.createElement('canvas');
   c.width = c.height = 256;
   const x = c.getContext('2d')!;
@@ -389,7 +412,7 @@ function eyeTexture([a, b, d]: Iris) {
     x.beginPath(); x.moveTo(128 + Math.cos(a) * 52, 128 + Math.sin(a) * 52); x.lineTo(128 + Math.cos(a) * 104, 128 + Math.sin(a) * 104); x.stroke();
   }
   x.globalAlpha = 1;
-  x.fillStyle = '#050406'; x.beginPath(); x.ellipse(128, 128, 82, 84, 0, 0, 7); x.fill();
+  x.fillStyle = '#050406'; x.beginPath(); x.ellipse(128, 128, slit ? 40 : 82, 84, 0, 0, 7); x.fill();
   x.fillStyle = 'rgba(255,255,255,.96)'; x.beginPath(); x.arc(98, 88, 19, 0, 7); x.fill();
   x.fillStyle = 'rgba(255,255,255,.5)'; x.beginPath(); x.arc(158, 164, 9, 0, 7); x.fill();
   const t = new THREE.CanvasTexture(c);
@@ -508,7 +531,7 @@ export class Cat {
   private buildHead() {
     const H = this.head;
     this.bones[B.neck].add(H);
-    H.position.set(0, 0.2, 0.13);
+    H.position.set(0, 0.2, 0.13); H.scale.x = this.coat.jowl ?? 1;
     const dog = !!this.coat.dog, shape = shapes[dog ? 'dog' : 'cat'], [ex, ey, ez] = dog ? DOG_EYE : [0.081, 0.021, 0.131], es = dog ? 0.66 : 1;
     const g = copy(shape.head ??= dog ? surfaceNets(dogHeadSdf(), [-0.36, -0.24, -0.26], [0.36, 0.31, 0.32], 0.0085) : surfaceNets(headSdf(), [-0.26, -0.2, -0.24], [0.26, 0.35, 0.27], 0.0085)), len0 = this.coat.fur;
     paint(g, (x, y, z, nz) => {
@@ -526,7 +549,7 @@ export class Cat {
       m.castShadow = s === 0; m.receiveShadow = true;
       H.add(m);
     }
-    const iris = eyeTexture(this.coat.eye);
+    const iris = eyeTexture(this.coat.eye, this.coat.slit);
     const eyeMat = (this.eyeMat = new THREE.MeshPhysicalMaterial({ map: iris, roughness: 0.3, clearcoat: 0.25, clearcoatRoughness: 0.2, emissive: 0xffffff, emissiveMap: iris, emissiveIntensity: 0.16 }));
     const lidGeo = new THREE.SphereGeometry(0.0455, 40, 20, 0, Math.PI * 2, 0, 1.31);
     paint(lidGeo, () => ({ c: this.coat.lid, fur: 0.32 * len0 }));
@@ -636,7 +659,7 @@ export class Cat {
     this.blue = k;
     const mix = this.coat.eye.map((c, i) => `#${new THREE.Color(c).lerp(new THREE.Color(BLUE[i]), k).getHexString()}`) as Iris;
     this.eyeMat.map?.dispose();
-    this.eyeMat.map = this.eyeMat.emissiveMap = eyeTexture(mix);
+    this.eyeMat.map = this.eyeMat.emissiveMap = eyeTexture(mix, this.coat.slit);
     this.eyeMat.emissiveIntensity = 0.16 + k * 0.75;
   }
   meow() { this.meowT = 0; }
@@ -716,7 +739,7 @@ export class Cat {
     const open = clamp(Math.sin(clamp(this.meowT / 0.75, 0, 1) * Math.PI) * 1.5, 0, 1);
     const lick = this.lickT < 1.3 ? Math.abs(Math.sin((this.lickT / 1.3) * Math.PI * 2)) : 0;
     // 눈꺼풀 각도: 뜬 눈 -0.42, 감은 눈 0.95
-    const lid = sleepy || this.blink < 0 ? 0.95 : this.coat.dog ? -0.85 : lerp(-0.42, -0.62, Math.max(open, run)) + loaf * 0.24;
+    const lid = sleepy || this.blink < 0 ? 0.95 : this.coat.dog ? -0.85 : lerp(-0.42, -0.62, Math.max(open, run)) + loaf * 0.24 + (this.coat.squint ?? 0) * (1 - open);
     for (const l of this.lids) l.rotation.x += (lid - l.rotation.x) * k(26);
     this.maw.scale.set(1, Math.max(0.001, open), 1);
     this.maw.visible = open > 0.03;

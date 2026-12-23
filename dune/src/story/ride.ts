@@ -1,6 +1,6 @@
 // 5장. 벌레 타기
 import * as THREE from 'three';
-import { SHADOW, TABBY, actor } from '../cat';
+import { JJABDAM, TABBY, actor } from '../cat';
 import { SUN_DIR, aimSun, catnipPlant, createSky, createSun, rockGeo } from '../world';
 import { clamp, lerp, smoothstep } from '../terrain';
 import { DuneField } from './field';
@@ -33,7 +33,7 @@ export class RideChapter implements Chapter {
   scene = new THREE.Scene(); cause = '';
   private sim = createRide((Math.random() * 1e9) | 0); private rig: Rig; private field = new DuneField(); private sky = createSky(); private sun = createSun(); private hemi = new THREE.HemisphereLight(0x9fb4dc, 0xc98a5a, 0.75);
   private worm = new Giant(R, LEN); private trail = new Trail(); private head = V(0, 0, 0); private base = 0; private mate: { g: Giant; tr: Trail; h: THREE.Vector3; x: number; lag: number; crew: Crowd }[] = [];
-  private pals = [actor(TABBY), actor(SHADOW)]; private rocks: THREE.Mesh[] = []; private nips: THREE.Group[] = []; private thumper = new Thumper(); private beat = 0; private jump = 0; private from = V(0, 0, 0); private bolt = 0; private boltAt = 4; private seg = V(0, 0, 0); private seg2 = V(0, 0, 0); private hooks: THREE.Group; private ate = false; private after = 0; private fall = 0; private slip = 0; private wall: THREE.Mesh[] = []; private wallZ = 0; private light = new THREE.DirectionalLight(0xffc9a0, 1.1);
+  private pals = [actor(TABBY), actor(JJABDAM)]; private rocks: THREE.Mesh[] = []; private nips: THREE.Group[] = []; private thumper = new Thumper(); private beat = 0; private jump = 0; private from = V(0, 0, 0); private bolt = 0; private boltAt = 4; private seg = V(0, 0, 0); private seg2 = V(0, 0, 0); private hooks: THREE.Group; private ate = false; private after = 0; private fall = 0; private slip = 0; private wall: THREE.Mesh[] = []; private wallZ = 0; private light = new THREE.DirectionalLight(0xffc9a0, 1.1);
   private zap = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ fog: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
   get result() { return this.sim.result; }
 
