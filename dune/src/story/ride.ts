@@ -1,6 +1,6 @@
 // 5장. 벌레 타기
 import * as THREE from 'three';
-import { MILK, TABBY, actor } from '../cat';
+import { SHADOW, TABBY, actor } from '../cat';
 import { SUN_DIR, aimSun, catnipPlant, createSky, createSun, rockGeo } from '../world';
 import { clamp, lerp, smoothstep } from '../terrain';
 import { DuneField } from './field';
@@ -33,7 +33,7 @@ export class RideChapter implements Chapter {
   scene = new THREE.Scene(); cause = '';
   private sim = createRide((Math.random() * 1e9) | 0); private rig: Rig; private field = new DuneField(); private sky = createSky(); private sun = createSun(); private hemi = new THREE.HemisphereLight(0x9fb4dc, 0xc98a5a, 0.75);
   private worm = new Giant(R, LEN); private trail = new Trail(); private head = V(0, 0, 0); private base = 0; private mate: { g: Giant; tr: Trail; h: THREE.Vector3; x: number; lag: number; crew: Crowd }[] = [];
-  private pals = [actor(TABBY), actor(MILK)]; private rocks: THREE.Mesh[] = []; private nips: THREE.Group[] = []; private thumper = new Thumper(); private beat = 0; private jump = 0; private from = V(0, 0, 0); private bolt = 0; private boltAt = 4; private seg = V(0, 0, 0); private seg2 = V(0, 0, 0); private hooks: THREE.Group; private ate = false; private after = 0; private fall = 0; private slip = 0; private wall: THREE.Mesh[] = []; private wallZ = 0; private light = new THREE.DirectionalLight(0xffc9a0, 1.1);
+  private pals = [actor(TABBY), actor(SHADOW)]; private rocks: THREE.Mesh[] = []; private nips: THREE.Group[] = []; private thumper = new Thumper(); private beat = 0; private jump = 0; private from = V(0, 0, 0); private bolt = 0; private boltAt = 4; private seg = V(0, 0, 0); private seg2 = V(0, 0, 0); private hooks: THREE.Group; private ate = false; private after = 0; private fall = 0; private slip = 0; private wall: THREE.Mesh[] = []; private wallZ = 0; private light = new THREE.DirectionalLight(0xffc9a0, 1.1);
   private zap = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ fog: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
   get result() { return this.sim.result; }
 
@@ -56,7 +56,7 @@ export class RideChapter implements Chapter {
     const slab = new THREE.MeshStandardMaterial({ color: 0x3a3230, roughness: 0.9 });
     for (let i = -18; i <= 18; i++) { const w = mesh([box(15.6, 30, 9, 0, 6, 0, 0.3), box(3, 34, 12, -7.6, 7, 0, 0.3), box(15.6, 3, 12, 0, 20.5, 0, 0.3)], slab); w.position.x = i * 15.4; w.visible = false; sc.add(w); this.wall.push(w); }
     this.hooks = this.buildHooks(); this.hooks.visible = false; sc.add(this.hooks);
-    const c = s.cat; c.setSuit(true, 0); c.setScarf(true); c.setBlue(0.7); c.setVisible(true); c.root.scale.setScalar(1.45); c.root.rotation.set(0, 0, 0);
+    const c = s.cat; c.setSuit(true, 0); c.setScarf(true, true); c.setBlue(0.7); c.setVisible(true); c.root.scale.setScalar(1.45); c.root.rotation.set(0, 0, 0);
     this.pals.forEach((q, k) => { const x = SIDE + 9 + k * 1.5, z = -1 + k * 0.7; q.setSuit(true, 1 - k); q.setScarf(false); q.root.visible = true; q.root.scale.setScalar(1.5 - k * 0.1); q.root.position.set(x, H(x, z), z); q.root.rotation.set(0, -1.1, 0); sc.add(q.root); });
     sc.add(c.root, c.tail, s.dust.points); s.dust.ground = H; s.dust.clear(); s.score.play('desert');
     this.wormPath(0, 0);
@@ -72,7 +72,7 @@ export class RideChapter implements Chapter {
     return g;
   }
   /** 성벽을 앞에 세우고, 벌레 머리가 닿으면 가운데를 무너뜨린다 */
-  private breakWall(D: number, shot: string, st: number) {
+  private breakWall(D: number, shot: string, st: number, dt: number) {
     const { sound, dust, cat } = this.s, H = this.field.height;
     if (!this.wallZ) { this.wallZ = -D - 105; for (const w of this.wall) { w.visible = true; w.position.set(w.position.x + this.head.x, H(this.head.x, this.wallZ), this.wallZ); } }
     if (this.wall[18].visible && -D < this.wallZ + 14) {
@@ -80,6 +80,7 @@ export class RideChapter implements Chapter {
       sound.breach(); sound.boom(1.3, 36, 3); this.rig.shake = 1.3;
     }
     if (shot === 'call' && st < 0.05) { cat.meow(); sound.meow(); }
+    if (shot === 'call' && st >= 2.2 && st - dt < 2.2) sound.bark(1); // 성벽 너머의 대답
   }
   /** 번개 한 줄기를 새로 그린다 */
   private fork() {
@@ -152,7 +153,7 @@ export class RideChapter implements Chapter {
     }
     cat.updateScarf(dt, t);
     this.pals.forEach((q, k) => { q.root.visible = !riding; if (!riding) q.update({ mode: 'idle', speed: 0, time: t + k * 4, dt, lookAt: phase === 'intro' && shot === 'foe' ? this.s.cam.position.clone().add(V(-1.2, 0.1, 0)) : D > -200 ? this.head : cat.headWorld(V(0, 0, 0)) }); });
-    if (phase === 'outro') this.breakWall(D, shot, st);
+    if (phase === 'outro') this.breakWall(D, shot, st, dt);
     // 함께 달리는 벌레들
     this.mate.forEach((w, n) => {
       const on = riding && m.d > 430 + n * 150; w.g.group.visible = w.crew.group.visible = on; if (!on) return;

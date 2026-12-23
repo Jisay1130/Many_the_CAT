@@ -1,6 +1,6 @@
 // 2장. 잠자리 비행기로 수확기의 동료를 구한다
 import * as THREE from 'three';
-import { HOPPANG, MILK, SHADOW, actor } from '../cat';
+import { KID, MILK, SHADOW, actor } from '../cat';
 import { aimSun, createSky, createSun } from '../world';
 import { clamp, lerp, smoothstep } from '../terrain';
 import { DuneField, flatDune } from './field';
@@ -9,11 +9,11 @@ import { FLIGHT, createFlight, stepFlight } from './rules';
 import { Thopter, harvester } from './props';
 import { Rig, V, freeScene, type Chapter, type Marker, type Phase, type Readout, type Stage, type StoryInput } from './stage';
 
-const MAW = 31, NAMES = ['호빵', '우유', '짭담이'];
+const MAW = 31, NAMES = ['우유', '꼬마', '짭담이'];
 export class FlightChapter implements Chapter {
   scene = new THREE.Scene(); cause = '';
   private sim = createFlight(); private rig: Rig; private field = new DuneField(flatDune(55, 130)); private sky = createSky(); private sun = createSun();
-  private craft = new Thopter(); private rig3 = harvester(); private maw = makeMaw(MAW, 1); private crew = [actor(HOPPANG), actor(MILK), actor(SHADOW)]; private mate = V(0, 0, 0); private smoke = 0; private gy: number; private vis = V(0, 0, 0); private bank = 0; private tilt = 0; private swallowed = false; private st = 0; private dir = V(0.92, 0, -0.4).normalize(); private flash: THREE.PointLight; private shaft: THREE.Mesh;
+  private craft = new Thopter(); private rig3 = harvester(); private maw = makeMaw(MAW, 1); private crew = [actor(MILK), actor(KID), actor(SHADOW)]; private mate = V(0, 0, 0); private smoke = 0; private gy: number; private vis = V(0, 0, 0); private bank = 0; private tilt = 0; private swallowed = false; private st = 0; private dir = V(0.92, 0, -0.4).normalize(); private flash: THREE.PointLight; private shaft: THREE.Mesh;
   private done: Chapter['result'] = '';
   get result() { return this.done; }
 
@@ -31,7 +31,7 @@ export class FlightChapter implements Chapter {
     this.shaft = new THREE.Mesh(new THREE.CylinderGeometry(MAW * 1.12, MAW * 0.9, 90, 64, 1, true).translate(0, -45, 0), new THREE.MeshStandardMaterial({ color: 0x4a2a18, roughness: 1, side: THREE.BackSide }));
     this.shaft.add(new THREE.Mesh(new THREE.CircleGeometry(MAW * 1.1, 48).rotateX(-Math.PI / 2).translate(0, -80, 0), new THREE.MeshBasicMaterial({ color: 0x0c0604 }))); this.shaft.visible = false; sc.add(this.shaft);
     this.sim.crew.forEach((c, k) => {
-      const q = this.crew[k]; q.setSuit(true, 0); q.setScarf(false); q.root.visible = true; q.root.scale.set(k ? 1.7 : 2.05, k ? 1.7 : 1.8, 1.8); q.root.position.set(c.x, this.field.height(c.x, c.z), c.z); q.root.rotation.set(0, Math.atan2(-c.x, FLIGHT.spawn - c.z), 0); sc.add(q.root);
+      const q = this.crew[k]; q.setSuit(true, 0); q.setScarf(k === 0); q.wag = 0.35; q.root.visible = true; q.root.scale.setScalar([1.7, 1.42, 1.75][k]); q.root.position.set(c.x, this.field.height(c.x, c.z), c.z); q.root.rotation.set(0, Math.atan2(-c.x, FLIGHT.spawn - c.z), 0); sc.add(q.root);
     });
     const c = s.cat; c.setSuit(true, 1); c.setScarf(false); c.setBlue(0); c.setVisible(true); c.root.scale.setScalar(0.95); c.root.position.set(0, 0, 0); c.root.rotation.set(0, 0, 0);
     this.craft.seat.add(c.root); sc.add(this.craft.group, s.dust.points); s.dust.ground = this.field.height; s.dust.clear();
@@ -79,7 +79,7 @@ export class FlightChapter implements Chapter {
     f.crew.forEach((c, k) => {
       const q = this.crew[k];
       if (c.aboard) { // 올라탄 친구는 매니 뒤에 끼어 앉는다
-        if (q.root.parent !== this.craft.seat) { this.craft.seat.add(q.root); q.root.scale.setScalar(k ? 0.8 : 0.92); q.root.position.set([0.44, -0.62, 0][k], [0, 0.4, 0.2][k], [-0.3, -0.7, -1.15][k]); q.root.rotation.set(0, 0, 0); cat.root.position.x = -0.24; this.s.talk.say(k); }
+        if (q.root.parent !== this.craft.seat) { this.craft.seat.add(q.root); q.root.scale.setScalar([0.8, 0.6, 0.78][k]); q.wag = 1; q.root.position.set([0.48, 0.34, -0.14][k], [0, 0.44, 0.24][k], [-0.3, -0.85, -1.15][k]); q.root.rotation.set(0, 0, 0); cat.root.position.x = -0.24; this.s.talk.say(k); }
         q.update({ mode: 'idle', speed: 0, time: t + k * 2, dt, lookAt: shot === 'back' && phase === 'outro' ? this.s.cam.position : undefined }); return;
       }
       q.root.visible = this.st < 2.4; if (!q.root.visible) return;

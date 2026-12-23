@@ -124,6 +124,18 @@ export class Sound {
   lose() { [294, 277, 233, 196].forEach((f, i) => this.tone(f, 0.16, 1.2, 0.5 + i * 0.28, 'triangle')); }
 
   meow() { this.cry(1, 0.6, 0, 1); }
+  /** 우유가 짖는 소리. far가 크면 벽 너머에서 울린다 */
+  bark(far = 0, times = 2) {
+    if (!this.ctx) return;
+    const c = this.ctx;
+    for (let i = 0; i < times; i++) {
+      const t = c.currentTime + i * 0.24, o = c.createOscillator(), g = c.createGain(), f = this.filter('bandpass', 1150, 1.6), low = this.filter('lowpass', far ? 900 : 5200, 0.7);
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(330, t); o.frequency.linearRampToValueAtTime(640, t + 0.035); o.frequency.exponentialRampToValueAtTime(230, t + 0.15);
+      f.frequency.setValueAtTime(700, t); f.frequency.linearRampToValueAtTime(1500, t + 0.04); f.frequency.linearRampToValueAtTime(600, t + 0.16);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(far ? 0.4 : 0.8, t + 0.014); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.17);
+      o.connect(f).connect(low).connect(g); g.connect(this.master); if (far) g.connect(this.hall); o.start(t); o.stop(t + 0.2);
+    }
+  }
   /** k: 높이 배율, slow: 길이 배율 */
   private cry(k: number, peak: number, delay: number, slow: number) {
     if (!this.ctx) return;

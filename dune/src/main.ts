@@ -220,7 +220,7 @@ function begin() {
   cat.setVisible(true); cat.root.scale.setScalar(CAT_SCALE);
   snapCamera();
   lock();
-  if (story) { seen.clear(); hud.toast(`캣닢 ${sim.rules.goal}개로 버티며 호빵의 가방이 있는 분홍 빛기둥까지 걸어가세요`, 8); seen.add('start'); }
+  if (story) { seen.clear(); hud.toast(`캣닢 ${sim.rules.goal}개로 버티며 우유의 가방이 있는 분홍 빛기둥까지 걸어가세요`, 8); seen.add('start'); }
   else once('start', '<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>로 걷습니다. 나침반의 노란 표시가 캣닢입니다', 8);
 }
 /** 탐험 결과를 바로 저장한다. 결과 화면 전에 창을 닫아도 남는다. */
@@ -454,7 +454,7 @@ function updateGame(dt: number) {
   // 3장의 끝: 가방 속 쪽지를 읽고, 모래고양이들에게 발견된다
   if (chapter === 2 && playing) {
     talk.update(dt);
-    if (sim.phase === 'won' && endT > 2) { if (!cat.wearing) cat.setScarf(true); talk.say('note'); }
+    if (sim.phase === 'won' && endT > 2) { if (!cat.wearing) cat.setScarf(true, true); talk.say('note'); }
     watchers.group.visible = sim.phase === 'won' && endT > 2.6 && talk.left <= 1; if (watchers.group.visible) watchers.update(time, 0.15);
   }
   if (playing && sim.phase !== 'play' && !(chapter === 2 && talk.busy && sim.phase === 'won') && endT > (sim.phase === 'won' ? 4.4 : w.caught ? 3.3 : 2.2)) {

@@ -1,6 +1,6 @@
 // 4장 동굴의 방어막 결투와 6장 흑백 투기장. 규칙은 같고 무대와 상대가 다르다.
 import * as THREE from 'three';
-import { HOPPANG, MILK, SHADOW, SPHYNX, TABBY, actor, setFurRim, type Cat } from '../cat';
+import { KID, MILK, SHADOW, SPHYNX, TABBY, actor, setFurRim, type Cat } from '../cat';
 import { Mirror, SleepingDesert } from './ending';
 import { createSand, rockGeo, sharedNoise } from '../world';
 import { clamp, lerp, noise2 } from '../terrain';
@@ -11,7 +11,7 @@ import { Crowd, Shield, box, cucumberGeometry, figureGeometry, lightShaft, mesh 
 const GAP = 1.55;
 export class DuelChapter implements Chapter {
   private room = new THREE.Scene(); scene = this.room; cause = '';
-  private hop = actor(HOPPANG); private pals = [actor(MILK), actor(SHADOW)]; private chief = actor(TABBY); private cage = new THREE.Group(); private mirror: Mirror | null = null; private night: SleepingDesert | null = null; private warm = 0;
+  private milk = actor(MILK); private pals = [actor(KID), actor(SHADOW)]; private chief = actor(TABBY); private cage = new THREE.Group(); private mirror: Mirror | null = null; private night: SleepingDesert | null = null; private warm = 0;
   private sim; private rig: Rig; private foe: Cat; private pivot = new THREE.Group(); private crowd: Crowd; private mine = new Shield(); private theirs = new Shield();
   private slide = 0; private lunge = 0; private cheer = 0; private hurt = 0; private spin = 0; private slow = 0; private ink = { uT: { value: 0 }, uB: { value: Array.from({ length: 5 }, () => new THREE.Vector4(0, 1, 0, -1)) }, uMono: { value: 1 } };
   private nextInk = 0; private tick = 0; private light!: THREE.DirectionalLight | THREE.SpotLight;
@@ -24,7 +24,7 @@ export class DuelChapter implements Chapter {
     this.foe = actor(arena ? SPHYNX : TABBY); this.foe.root.visible = true; this.foe.setSuit(true, arena ? 0 : 1);
     this.crowd = arena ? this.buildArena() : this.buildCave();
     sc.add(this.crowd.group, this.pivot);
-    const c = s.cat; c.setSuit(true, 0); c.setScarf(true); c.setVisible(true); c.root.scale.setScalar(1.3); c.root.position.set(0, 0, 0); c.root.rotation.set(0, 0, 0); c.setBlue(arena ? 1 : 0.35);
+    const c = s.cat; c.setSuit(true, 0); c.setScarf(true, true); c.setVisible(true); c.root.scale.setScalar(1.3); c.root.position.set(0, 0, 0); c.root.rotation.set(0, 0, 0); c.setBlue(arena ? 1 : 0.35);
     this.foe.root.scale.setScalar(arena ? 1.45 : 1.38);
     this.pivot.add(c.root, this.foe.root); sc.add(c.tail); this.foe.setScarf(false);
     this.cast();
@@ -33,12 +33,12 @@ export class DuelChapter implements Chapter {
     s.score.play(arena ? 'arena' : 'duel');
   }
 
-  /** 지켜보는 친구들. 굴에서는 둘레에 앉아 있고, 투기장에는 호빵이 갇혀 있다 */
+  /** 지켜보는 친구들. 굴에서는 둘레에 앉아 있고, 투기장에는 우유가 갇혀 있다 */
   private cast() {
     const sc = this.room;
-    this.pals.forEach((q, i) => { q.setSuit(true, 0); q.setScarf(false); q.root.scale.setScalar(1.3); q.root.visible = !this.arena; const a = -1.08 - i * 0.24; q.root.position.set(-Math.sin(a) * 4.75, 0, -Math.cos(a) * 4.75); q.root.rotation.set(0, a, 0); sc.add(q.root); });
+    this.pals.forEach((q, i) => { q.setSuit(true, 0); q.setScarf(false); q.root.scale.setScalar(i ? 1.3 : 1.1); q.root.visible = !this.arena; const a = -1.08 - i * 0.24; q.root.position.set(-Math.sin(a) * 4.75, 0, -Math.cos(a) * 4.75); q.root.rotation.set(0, a, 0); sc.add(q.root); });
     if (!this.arena) return;
-    const h = this.hop, c = this.chief; h.setSuit(false); h.setScarf(false); h.root.visible = true; h.root.scale.set(1.66, 1.45, 1.45);
+    const h = this.milk, c = this.chief; h.setSuit(false); h.setScarf(false); h.root.visible = true; h.wag = 0.2; h.root.scale.setScalar(1.5);
     this.cage.position.set(-6.2, 0, 2.6); this.cage.rotation.y = 2.09; h.root.position.copy(this.cage.position); h.root.rotation.set(0, this.cage.rotation.y, 0);
     this.cage.add(mesh([...Array.from({ length: 16 }, (_, i) => { const a = ((i + 0.5) / 16) * Math.PI * 2; return new THREE.CylinderGeometry(0.035, 0.035, 2.7, 8).translate(Math.sin(a) * 1.35, 1.35, Math.cos(a) * 1.35); }), ...[0.06, 2.7].map((y) => new THREE.TorusGeometry(1.35, 0.075, 8, 48).rotateX(Math.PI / 2).translate(0, y, 0))], new THREE.MeshStandardMaterial({ color: 0x1b1b1e, roughness: 0.4, metalness: 0.6 })));
     c.setSuit(true, 1); c.setScarf(false); c.root.visible = false; c.root.scale.setScalar(1.38); sc.add(this.cage, h.root, c.root, this.foe.tail);
@@ -202,10 +202,10 @@ export class DuelChapter implements Chapter {
     const cam = this.s.cam.position, me = this.s.cat.headWorld(V(0, 0, 0));
     this.pals.forEach((q, i) => { if (!this.arena) q.root.visible = phase !== 'play' || q.root.position.distanceTo(cam) > 2.2; if (q.root.visible) q.update({ mode: this.arena ? 'idle' : 'loaf', speed: 0, time: t + i * 3, dt, lookAt: me }); });
     if (!this.arena) return;
-    this.hop.update({ mode: 'idle', speed: 0, time: t + 5, dt, lookAt: me }); if (this.chief.root.visible) this.chief.update({ mode: 'idle', speed: 0, time: t + 2, dt, lookAt: me });
-    if (shot === 'cage' && phase === 'intro') this.hop.root.position.y = 0;
+    this.milk.update({ mode: 'idle', speed: 0, time: t + 5, dt, lookAt: me }); if (this.chief.root.visible) this.chief.update({ mode: 'idle', speed: 0, time: t + 2, dt, lookAt: me });
+    if (shot === 'cage' && this.barked !== phase) { this.barked = phase; this.s.sound.bark(0, 1); }
   }
-  private staged = '';
+  private staged = ''; private barked = '';
   /** 투기장의 결말. 목도리를 건네면 색이 돌아온다 */
   private finale(dt: number, t: number, shot: string, st: number) {
     const cat = this.s.cat, foe = this.foe, first = shot !== this.staged; this.staged = shot;
@@ -217,21 +217,21 @@ export class DuelChapter implements Chapter {
     // 마주 앉은 둘. 매끈이는 떨고 있다가, 목도리를 두르면 멎는다
     const given = this.warm > 0, shiver = given ? Math.max(0, 1 - this.warm) : 1;
     cat.root.position.set(0, 0, -1.02); cat.root.rotation.set(0, 0, 0); foe.root.position.set(Math.sin(t * 58) * 0.008 * shiver, 0, 1.28); foe.root.rotation.set(0, Math.PI, 0);
-    if (shot === 'gift' && st > 3.6 && !given) { this.warm = 0.001; cat.setScarf(false); foe.setScarf(true); this.s.sound.harvest(); }
+    if (shot === 'gift' && st > 3.6 && !given) { this.warm = 0.001; cat.setScarf(false); foe.setScarf(true, true); this.s.sound.harvest(); }
     cat.update({ mode: 'idle', speed: 0, time: t, dt, lookAt: shot === 'pals' || shot === 'answer' ? V(-0.4, 1.2, 4.6) : foe.headWorld(V(0, 0, 0)) });
     foe.update({ mode: 'loaf', speed: 0, time: t, dt, lookAt: cat.headWorld(V(0, 0, 0)), sleepy: this.warm > 3.5 });
     if (cat.wearing) cat.updateScarf(dt, t); else foe.updateScarf(dt, t);
     if (first && shot === 'pals') {
-      this.cage.visible = false; foe.root.visible = foe.tail.visible = false; this.cheer = 1;
-      [[this.chief, 0.1, 3.9], [this.pals[0], -1.25, 4.5], [this.pals[1], 1.15, 4.9], [this.hop, -2.6, 3.7]].forEach(([q, x, z]) => { const r = (q as Cat).root; r.visible = true; r.position.set(x as number, 0, z as number); r.rotation.set(0, Math.PI + (x as number) * 0.2, 0); });
+      this.milk.wag = 1; this.s.sound.bark(); this.cage.visible = false; foe.root.visible = foe.tail.visible = false; this.cheer = 1;
+      [[this.chief, 0.1, 3.9], [this.pals[0], -1.25, 4.5], [this.pals[1], 1.15, 4.9], [this.milk, -2.6, 3.7]].forEach(([q, x, z]) => { const r = (q as Cat).root; r.visible = true; r.position.set(x as number, 0, z as number); r.rotation.set(0, Math.PI + (x as number) * 0.2, 0); });
     }
     if (shot === 'pals' || shot === 'answer') this.crowd.group.position.y = Math.max(-16, this.crowd.group.position.y - dt * 3.2);
   }
   private sleep(dt: number, t: number, shot: string, st: number): Readout {
-    const c = this.s.cat, n = this.night!; this.scene = n.n.scene; this.s.grade.uMono.value = 0; setFurRim(1); this.s.cam.up.set(0, 1, 0); this.rig.shot(shot); this.foe.setScarf(true);
-    n.update({ many: c, hop: this.hop, milk: this.pals[0], shadow: this.pals[1], tabby: this.chief, bald: this.foe }, dt, t, shot, st, this.rig); return {};
+    const c = this.s.cat, n = this.night!; this.scene = n.n.scene; this.s.grade.uMono.value = 0; setFurRim(1); this.s.cam.up.set(0, 1, 0); this.rig.shot(shot); this.foe.setScarf(true, true);
+    n.update({ many: c, milk: this.milk, kid: this.pals[0], shadow: this.pals[1], tabby: this.chief, bald: this.foe }, dt, t, shot, st, this.rig); return {};
   }
-  dispose() { setFurRim(1); this.s.cam.up.set(0, 1, 0); this.mine.mesh.removeFromParent(); this.theirs.mesh.removeFromParent(); const c0 = this.s.cat; this.night?.dispose({ many: c0, hop: this.hop, milk: this.pals[0], shadow: this.pals[1], tabby: this.chief, bald: this.foe }); this.mirror?.dispose();
-    freeScene(this.room, [c0.root, c0.tail, this.foe.root, this.foe.tail, this.hop.root, this.chief.root, ...this.pals.map((q) => q.root), this.s.dust.points]); this.foe.setScarf(false); const c = this.s.cat; c.reach = c.lean = c.arch = 0; this.s.grade.uMono.value = 0; this.s.grade.uWarp.value = 0; }
+  dispose() { setFurRim(1); this.s.cam.up.set(0, 1, 0); this.mine.mesh.removeFromParent(); this.theirs.mesh.removeFromParent(); const c0 = this.s.cat; this.night?.dispose({ many: c0, milk: this.milk, kid: this.pals[0], shadow: this.pals[1], tabby: this.chief, bald: this.foe }); this.mirror?.dispose();
+    freeScene(this.room, [c0.root, c0.tail, this.foe.root, this.foe.tail, this.milk.root, this.chief.root, ...this.pals.map((q) => q.root), this.s.dust.points]); this.foe.setScarf(false); const c = this.s.cat; c.reach = c.lean = c.arch = 0; this.s.grade.uMono.value = 0; this.s.grade.uWarp.value = 0; }
 }
 export type { Side };
