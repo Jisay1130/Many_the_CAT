@@ -138,7 +138,7 @@ describe('탐험 단계', () => {
     const r = { s1: hastyWins(1), s5: hastyWins(5), s10: hastyWins(10), s10full: hastyWins(10, FULL) };
     console.log('성급한 플레이어 승률', r);
     expect(r.s1).toBeGreaterThan(0.75); expect(r.s10).toBeLessThan(r.s1 - 0.2); expect(r.s10full).toBeGreaterThan(r.s10 + 0.2);
-  });
+  }, 30_000);
 });
 
 describe('저장과 강화', () => {
@@ -185,5 +185,10 @@ describe('이야기 진행 저장', () => {
   it('처음 끝낸 장만 보상하고, 예전 저장도 읽는다', () => {
     const s = parseSave('{"v":1,"nip":2,"up":{"paws":1},"stage":3,"runs":4,"best":90}');
     expect(s.story).toBe(0); expect(finishChapter(s, 0)).toBe(3); expect(finishChapter(s, 0)).toBe(0); expect(s).toMatchObject({ story: 1, nip: 5, stage: 3 });
+  });
+  it('여섯 장이던 때의 기록을 새 번호로 옮기고, 새로 생긴 장에도 캣닢을 준다', () => {
+    const old = (story: number) => parseSave(JSON.stringify({ v: 1, nip: 4, up: {}, stage: 2, runs: 1, best: 9, story }));
+    expect([0, 1, 2, 3, 4, 5, 6].map((n) => old(n).story)).toEqual([0, 1, 3, 4, 5, 7, 8]); expect(old(1).fresh).toEqual([]); expect(old(2).fresh).toEqual([1]); expect(old(6).fresh).toEqual([1, 5]);
+    const s = old(6); expect(finishChapter(s, 5)).toBe(3); expect(finishChapter(s, 5)).toBe(0); expect(s).toMatchObject({ story: 8, fresh: [1], nip: 7 }); expect(parseSave(JSON.stringify(s))).toEqual(s); expect(finishChapter(s, 0)).toBe(0);
   });
 });

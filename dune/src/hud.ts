@@ -1,5 +1,5 @@
 import { RULES, type Sim } from './sim';
-import { CHAPTER_TEXT } from './story/script';
+import { CHAPTER_TEXT, DESERT } from './story/script';
 import { MAX_LEVEL, UPGRADES, nextCost, type Save, type UpgradeId } from './save';
 import { SHELTER, clamp } from './terrain';
 
@@ -47,16 +47,17 @@ export class Hud {
   title(save: Save, on: { story: () => void; chapters: () => void; free: () => void; bag: () => void }) {
     const n = save.story, done = n >= CHAPTER_TEXT.length;
     this.menu(`<h1>매니의 듄</h1><p>고양이들이 깊은 잠을 잃은 지 여든 해. 잠을 돌려줄 황금 캣닢은 벌레가 사는 모래별에만 있습니다. 벌레는 소리를 듣습니다. 다행히 매니는 고양이입니다.</p>`,
-      [done ? { label: '이야기 다시 보기', go: on.chapters } : { label: n ? `이야기 계속: ${n + 1}장 ${CHAPTER_TEXT[n].title}` : '이야기 시작', go: on.story },
+      [done ? { label: save.fresh.length ? `새로 생긴 이야기 ${save.fresh.length}편 보기` : '이야기 다시 보기', go: on.chapters } : { label: n ? `이야기 계속: ${n + 1}장 ${CHAPTER_TEXT[n].title}` : '이야기 시작', go: on.story },
         ...(n && !done ? [{ label: '장 고르기', go: on.chapters, quiet: true }] : []),
         { label: `자유 탐험 (${save.stage}번째)`, go: on.free, quiet: true }, { label: `가방 (캣닢 ${save.nip}개)`, go: on.bag, quiet: true }]);
   }
-  chapters(open: number, go: (i: number) => void, back: () => void) {
-    const rows = CHAPTER_TEXT.map((c, i) => `<li><button type="button" data-i="${i}" ${i > open ? 'disabled' : ''}><b>${i + 1}장</b>${c.title}<span>${i < open ? '봤습니다' : i > open ? '잠김' : '새 이야기'}</span><small>${i > open ? '앞 장을 끝내면 열립니다' : c.tag}</small></button></li>`).join('');
+  chapters(save: Save, go: (i: number) => void, back: () => void) {
+    const open = save.story, fresh = (i: number) => save.fresh.includes(i);
+    const rows = CHAPTER_TEXT.map((c, i) => `<li><button type="button" data-i="${i}" ${i > open ? 'disabled' : ''}><b>${i + 1}장</b>${c.title}<span>${fresh(i) ? '새로 생긴 이야기' : i < open ? '봤습니다' : i > open ? '잠김' : '새 이야기'}</span><small>${i > open ? '앞 장을 끝내면 열립니다' : c.tag}</small></button></li>`).join('');
     this.menu(`<h2>이야기</h2><ol class="chapters">${rows}</ol>`, [{ label: '처음 화면으로', go: back, quiet: true }]);
     const all = $('menu').querySelectorAll<HTMLButtonElement>('.chapters button');
     all.forEach((b) => { b.onclick = () => { b.blur(); $('menu').hidden = true; go(Number(b.dataset.i)); }; });
-    all[Math.min(open, all.length - 1)].focus();
+    all[save.fresh[0] ?? Math.min(open, all.length - 1)].focus();
   }
   chapterEnd(i: number, gift: number, stored: boolean, next: (() => void) | null, list: () => void) {
     const text = CHAPTER_TEXT[i].hook;
@@ -67,7 +68,7 @@ export class Hud {
     this.menu(`<h2>${title}</h2><p>${text}</p>`, [{ label: '다시 하기', go: again }, { label: '이야기 목록', go: list, quiet: true }]);
   }
   pause(go: () => void, quit: () => void, chapter = -1) {
-    const how = chapter >= 0 && chapter !== 2 ? `<ul class="howto">${CHAPTER_TEXT[chapter].howto.map((h) => `<li>${h}</li>`).join('')}</ul>` : CONTROLS;
+    const how = chapter >= 0 && chapter !== DESERT ? `<ul class="howto">${CHAPTER_TEXT[chapter].howto.map((h) => `<li>${h}</li>`).join('')}</ul>` : CONTROLS;
     this.menu(`<h2>잠깐 쉬는 중</h2>${how}<p><kbd>M</kbd> 소리 켜고 끄기</p>`,
       [{ label: '계속하기', go }, { label: chapter >= 0 ? '이야기 나가기' : '이번 탐험 포기하기', go: quit, quiet: true }]);
   }

@@ -107,6 +107,7 @@ kbd { font: 600 .84em var(--ui); padding: 2px 8px; border-radius: 5px; backgroun
 #tells [data-side="0"] { left: 0; right: 0; top: 0; height: 30vh; background: linear-gradient(rgb(255 90 60 / .85), transparent); clip-path: polygon(0 0, 100% 0, 100% 30%, 50% 100%, 0 30%); }
 #marks div { position: absolute; transform: translate(-50%, -100%); padding: 2px 10px; border-radius: 6px; background: rgb(45 20 11 / .6); font-size: 15px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 #marks .hot { background: rgb(150 30 14 / .8); }
+#marks .say { padding: 7px 16px; border-radius: 10px; background: rgb(24 14 10 / .78); font-size: clamp(17px, 1.7vw, 22px); color: #fff6e8; }
 #marks .out { outline: 2px solid var(--gold); }
 #card { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; background: #000; opacity: 0; transition: opacity .7s; }
 #card.on { opacity: 1; transition: none; }

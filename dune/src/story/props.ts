@@ -147,6 +147,9 @@ export class Shield {
   update(dt: number, t: number, on = true) { this.mesh.visible = on; this.u.uT.value = t % 50; this.u.uHit.value *= Math.exp(-dt * 4.5); if (this.u.uHit.value < 0.03) this.u.uRed.value = 0; }
 }
 
+/** 둥근 쇠창살 우리 */
+export const cageMesh = () => mesh([...Array.from({ length: 16 }, (_, i) => { const a = ((i + 0.5) / 16) * Math.PI * 2; return new THREE.CylinderGeometry(0.035, 0.035, 2.7, 8).translate(Math.sin(a) * 1.35, 1.35, Math.cos(a) * 1.35); }), ...[0.06, 2.7].map((y) => new THREE.TorusGeometry(1.35, 0.075, 8, 48).rotateX(Math.PI / 2).translate(0, y, 0))], new THREE.MeshStandardMaterial({ color: 0x1b1b1e, roughness: 0.4, metalness: 0.6 }));
+
 /** 공기 속 먼지에 걸린 빛줄기 */
 export function lightShaft(top: number, bottom: number, height: number, color: number, power: number) {
   return new THREE.Mesh(new THREE.CylinderGeometry(top, bottom, height, 40, 1, true).translate(0, height / 2, 0), new THREE.ShaderMaterial({

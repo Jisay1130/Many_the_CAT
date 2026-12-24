@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 
-const ALL = ['theme', 'hush', 'desert', 'siege', 'flight', 'duel', 'ride', 'arena', 'lullaby'], names = process.argv.slice(2).length ? process.argv.slice(2) : ALL;
+const ALL = ['theme', 'hush', 'desert', 'siege', 'flight', 'duel', 'ride', 'arena', 'lullaby', 'legend', 'dream'], names = process.argv.slice(2).length ? process.argv.slice(2) : ALL;
 const out = new URL('./src/music/baked/', import.meta.url), tmp = new URL('./.shots/wav/', import.meta.url), RATE = 48000, /** 긴장한 층의 크기 (dB) */ TENSE = -16.5; mkdirSync(out, { recursive: true }); mkdirSync(tmp, { recursive: true });
 const server = await createServer({ root: new URL('.', import.meta.url).pathname, server: { port: 5297, hmr: false, watch: null }, logLevel: 'error' }); await server.listen();
 const base = server.resolvedUrls.local[0], b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio'] });

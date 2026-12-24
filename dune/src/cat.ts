@@ -541,7 +541,7 @@ export class Cat {
       const m = new THREE.SkinnedMesh(g, furMaterial(s, dog ? 0.044 : 0.036, 0.0046, this.uSuit, all, dog));
       m.bind(sk, new THREE.Matrix4());
       m.frustumCulled = false;
-      m.castShadow = s === 0 || s === 5;
+      m.castShadow = s === 0 || s === 5; m.userData.shell = s;
       m.receiveShadow = true;
       this.root.add(m);
     }
@@ -569,7 +569,7 @@ export class Cat {
     const all = this.coat.shells ?? SHELLS;
     for (let s = 0; s <= (len0 ? all : 0); s++) {
       const m = new THREE.Mesh(g, furMaterial(s, dog ? 0.05 : 0.025, dog ? 0.0043 : 0.0037, undefined, all, dog));
-      m.castShadow = s === 0; m.receiveShadow = true;
+      m.castShadow = s === 0; m.receiveShadow = true; m.userData.shell = s;
       H.add(m);
     }
     const iris = eyeTexture(this.coat.eye, this.coat.slit);

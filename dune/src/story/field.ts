@@ -92,6 +92,11 @@ export class DuneField {
     if (n.ready) this.box.value.set(n.x0 + pad, n.z0 + pad, n.x1 - pad, n.z1 - pad);
   }
   fill(x: number, z: number) { this.update(x, z, 999); }
+  /** 화면에 그려진 가까운 땅의 높이. 등성이처럼 뾰족한 곳에서는 2m 간격의 삼각형이 실제 높이보다 낮다 */
+  drawn(x: number, z: number) {
+    const i = Math.floor(x / 2), j = Math.floor(z / 2), u = x / 2 - i, v = z / 2 - j, h = (a: number, b: number) => this.height((i + a) * 2, (j + b) * 2);
+    return u + v < 1 ? h(0, 0) * (1 - u - v) + h(1, 0) * u + h(0, 1) * v : h(1, 1) * (u + v - 1) + h(0, 1) * (1 - u) + h(1, 0) * (1 - v);
+  }
   normal(x: number, z: number, e = 1.2): THREE.Vector3 {
     const h = this.height;
     return new THREE.Vector3(h(x - e, z) - h(x + e, z), 2 * e, h(x, z - e) - h(x, z + e)).normalize();

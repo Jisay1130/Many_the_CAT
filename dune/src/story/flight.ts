@@ -1,7 +1,7 @@
 // 2장. 잠자리 비행기로 수확기의 동료를 구한다
 import * as THREE from 'three';
 import { KID, MILK, JJABDAM, actor } from '../cat';
-import { aimSun, createSky, createSun } from '../world';
+import { SUN_DIR, aimSun, createSky, createSun } from '../world';
 import { clamp, lerp, smoothstep } from '../terrain';
 import { DuneField, flatDune } from './field';
 import { makeMaw } from './giant';
@@ -14,6 +14,7 @@ export class FlightChapter implements Chapter {
   scene = new THREE.Scene(); cause = '';
   private sim = createFlight(); private rig: Rig; private field = new DuneField(flatDune(55, 130)); private sky = createSky(); private sun = createSun();
   private craft = new Thopter(); private rig3 = harvester(); private maw = makeMaw(MAW, 1); private crew = [actor(MILK), actor(KID), actor(JJABDAM)]; private mate = V(0, 0, 0); private smoke = 0; private gy: number; private vis = V(0, 0, 0); private bank = 0; private tilt = 0; private swallowed = false; private st = 0; private dir = V(0.92, 0, -0.4).normalize(); private flash: THREE.PointLight; private shaft: THREE.Mesh;
+  private dusk = false; private top = V(0, 0, 0);
   private done: Chapter['result'] = '';
   get result() { return this.done; }
 
@@ -39,6 +40,7 @@ export class FlightChapter implements Chapter {
   }
 
   update(dt: number, t: number, i: StoryInput, phase: Phase, pt: number, shot: string, st: number): Readout {
+    if (phase === 'outro' && (shot === 'dusk' || shot === 'bake')) return this.sunset(dt, t, shot, st);
     const talkTo = phase === 'intro' && shot.startsWith('crew') ? Number(shot[4]) : -1;
     const f = this.sim, { cat, dust, sound, score } = this.s, H = this.field.height;
     if (phase === 'play' && !f.result) {
@@ -136,5 +138,21 @@ export class FlightChapter implements Chapter {
     const cue = full ? '모두 태웠습니다! <kbd>W</kbd>+<kbd>Space</kbd>로 멀리 달아나세요' : c.p > 0 ? `${NAMES[n]} 태우는 중 ${Math.floor(c.p * 100)}%` : near[n] < FLIGHT.pickR ? (f.alt > FLIGHT.pickAlt ? '<kbd>Shift</kbd>로 더 낮게' : '속도를 줄이세요') : near[n] < 60 && f.alt > 20 ? '<kbd>Shift</kbd>로 내려가세요' : '';
     return { goal: full ? '탈출' : `동료 ${3 - left.length} / 3`, cue, hot: full, marks, gauges: [{ label: '벌레 도착까지', value: clamp(f.worm / FLIGHT.wormAt, 0, 1), hot: f.worm < 30 }, { label: `고도 ${Math.round(f.alt)}m`, value: f.alt / 95 }] };
   }
-  dispose() { this.s.sound.scene(0, 0); this.field.dispose(); freeScene(this.scene, [this.s.cat.root, ...this.crew.map((q) => q.root), this.s.dust.points]); }
+  /** 사구 꼭대기의 둘. 해를 마주 보고 앉아 식빵 굽는 법을 배운다 */
+  private sunset(dt: number, t: number, shot: string, st: number): Readout {
+    const { cat, dust, sound } = this.s, m = this.crew[0], H = this.field.height, sc = this.scene, fog = sc.fog as THREE.FogExp2;
+    if (!this.dusk) { // 둘레에서 가장 높은 등성이를 찾는다
+      this.dusk = true; let best = -1e9; for (let x = -420; x <= 420; x += 7) for (let z = -420; z <= 420; z += 7) if (Math.hypot(x, z) > 180 && H(x, z) > best) { best = H(x, z); this.top.set(x, 0, z); }
+      for (const o of [this.craft.group, this.rig3, this.maw, this.shaft, ...this.crew.slice(1).map((q) => q.root)]) o.visible = false; this.flash.intensity = 0; this.field.sand.uPit.value.set(0, 0, 1, 0); this.field.sand.uMound.value.z = 0; this.field.fill(this.top.x, this.top.z); sc.add(cat.root, m.root, m.tail); dust.clear(); this.s.score.play('desert'); this.s.score.tension(0);
+      fog.color.set(0xe0803f); fog.density = 0.0026; this.sun.color.set(0xff9a4e); cat.root.scale.setScalar(1.3); m.root.scale.setScalar(1.5); m.setScarf(true); m.wag = 0.6;
+    }
+    const p = this.top, to = Math.atan2(SUN_DIR.x, SUN_DIR.z), s = Math.sin(to), c = Math.cos(to), at = (f: number, r: number, y: number) => { const x = p.x + s * f - c * r, z = p.z + c * f + s * r; return V(x, this.field.drawn(x, z) + y, z); }, bake = shot === 'bake', tuck = bake ? smoothstep(2.2, 3.4, st) * (1 - smoothstep(6.6, 7.0, st)) : 0;
+    cat.root.position.copy(at(0, -0.62, 0)); m.root.position.copy(at(0, 0.66, 0)); cat.root.rotation.set(0, to - 0.12, 0); m.root.rotation.set(0, to + 0.12, 0); m.reach = bake ? smoothstep(6.6, 7.0, st) * (0.5 + 0.2 * Math.sin(t * 3)) : 0;
+    const far = p.clone().addScaledVector(SUN_DIR, 200); cat.update({ mode: bake ? 'loaf' : 'idle', speed: 0, time: t, dt, lookAt: bake || (st > 6.5 && st < 9) ? m.headWorld(V(0, 0, 0)) : far }); m.update({ mode: bake && tuck > 0.3 ? 'loaf' : bake && st > 6.6 ? 'loaf' : 'idle', speed: 0, time: t + 2, dt, lookAt: bake ? cat.headWorld(V(0, 0, 0)) : far }); m.updateScarf(dt, t);
+    if (Math.random() < dt * 30) { const q = at((Math.random() - 0.3) * 30, (Math.random() - 0.5) * 40, 0.2); dust.emit({ x: q.x, y: q.y, z: q.z, vx: 4, vy: 0.4, vz: 1, size: 0.7 + Math.random(), life: 2.4, alpha: 0.09, grow: 2 }); }
+    sound.scene(0, 0.16); sound.update(0, 0, bake); this.field.step(dt, t); this.sky.uniforms.uTime.value = t; aimSun(this.sun, V(p.x, H(p.x, p.z), p.z)); this.rig.shot(shot);
+    if (bake) this.rig.aim(at(0, 0, 1.15).addScaledVector(V(s, 0, c), 3.7 - st * 0.03), at(0, -0.2, 0.78), 42, dt, 99, t); else this.rig.aim(at(-4.6 - st * 0.12, 0.5 - st * 0.05, 1.05), at(6, 0.95, 3.7), 56, dt, 99, t);
+    return {};
+  }
+  dispose() { const m = this.crew[0]; m.reach = 0; m.setScarf(false); m.tail.removeFromParent(); this.s.sound.scene(0, 0); this.field.dispose(); freeScene(this.scene, [this.s.cat.root, ...this.crew.map((q) => q.root), this.s.dust.points]); }
 }

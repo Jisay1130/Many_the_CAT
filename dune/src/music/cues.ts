@@ -5,7 +5,7 @@
 // 음계는 D 프리지안 도미넌트(D E♭ F♯ G A B♭ C). 투기장만 한 음 낮은 C에서 울리다가, 색이 돌아올 때 D로 올라선다.
 import { rng, type Inst, type Note } from './band';
 
-export type Mood = 'theme' | 'finale' | 'hush' | 'desert' | 'siege' | 'flight' | 'duel' | 'ride' | 'arena' | 'lullaby';
+export type Mood = 'theme' | 'finale' | 'hush' | 'desert' | 'siege' | 'flight' | 'duel' | 'ride' | 'arena' | 'lullaby' | 'legend' | 'dream';
 export interface Cue { /** 되풀이하는 끝, 되풀이할 때 돌아가는 곳, 처음 시작하는 곳 (초) */ len: number; from: number; start: number; /** 크게 들리는 곳의 크기 목표 (dB) */ level: number; notes: Note[] }
 
 const D1 = 26, A1 = 33, D2 = 38, Eb2 = 39, G2 = 43, A2 = 45, Bb2 = 46, C3 = 48, D3 = 50, Eb3 = 51, Fs3 = 54, G3 = 55, A3 = 57, Bb3 = 58, C4 = 60, D4 = 62, Eb4 = 63, Fs4 = 66, G4 = 67, A4 = 69, Bb4 = 70, C5 = 72, D5 = 74, Eb5 = 75, G5 = 79, A5 = 81;
@@ -156,6 +156,26 @@ function lullaby(): Sheet {
   L.forEach((q, k) => { s.line('reed', k * 2, 0, q, 0.55); s.line('voice', 8 + k * 2, 0, q, 0.5, 'uoaoue'); s.line('reed', 16 + k * 2, 0, q, 0.42); s.line('voice', 16 + k * 2, 0, q.map(([m, b]) => [m, b] as [number, number]), 0.36, 'uuoouo'); }); s.grid(0, n, 'L.....|......', 0.4); return s;
 }
 
+/** 전설을 부르는 낮은 노래. 빗속의 군대도, 큰 굴의 고양이들도 같은 노래를 부른다. 목노래 하나에서 시작해 온 무리의 외침이 된다 */
+function legend(): Sheet {
+  const s = new Sheet(66, 4), n = 20; s.add('drone', 0, 0, n * 4, [D1, A1], 0.8);
+  s.add('throat', 0, 0, 11, [D2], 0.95); s.add('throat', 2, 3, 9, [Eb2], 0.9); s.add('throat', 5, 0, 12, [D2], 0.8); s.add('throat', 16, 0, 15, [D2], 0.9); s.add('scrape', 1, 2, 4, [], 0.5); s.add('metal', 0, 0, 1, [], 0.5);
+  s.grid(0, 4, 'B.......X.......|........x.......', 0.85); s.grid(4, 3, 'X.......X.....x.|X.......X...x.xx', 0.8, 1); s.grid(7, 9, 'X...x.X.X...x.xx|X...x.X.X.x.XxXX', 0.95, 1); s.grid(16, 4, 'B.......X.......|........x.......', 0.9); s.grid(4, 12, 'B...............|................', 1); s.grid(8, 8, 'h.hhh.hhh.hhH.hh', 0.6, 0.85); s.grid(0, n, '........m.......|................', 0.6);
+  for (let b = 3; b < 16; b++) { const v = 0.4 + Math.min(b - 3, 5) * 0.09, up = b % 4 === 3; s.add('chant', b, 0, 0.8, [D2, D3], v, 'o'); s.add('chant', b, 1.5, 0.4, [D2, D3], v * 0.8, 'o'); s.add('chant', b, 2, 1.3, up ? [Eb2, Eb3] : [A2, A3], v, 'a'); }
+  [D2, Eb2, D2, Bb2 - 12, G2, Eb2, D2, Eb2, D2].forEach((m, k) => { s.add('braam', 7 + k, 0, 3.8, [m, m + 12], k % 2 ? 0.6 : 0.82); s.add('choir', 7 + k, 0, 3.9, [m + 12, fifth(m + 12), m + 24], 0.5, k % 2 ? 'o' : 'a'); s.add('strings', 7 + k, 0, 4, [m + 24, fifth(m + 24)], 0.45, 'trem'); });
+  s.line('brass', 8, 0, T[0], 0.78, undefined, -12); s.line('brass', 10, 0, T[1], 0.8, undefined, -12); s.line('brass', 12, 0, T[2], 0.86, undefined, -12); s.line('pipes', 12, 0, T[2], 0.55); s.line('brass', 14, 0, T[3], 0.82, undefined, -12); s.line('voice', 4, 0, T[0], 0.5, VOW); s.line('voice', 12, 0, T[2], 0.7, VOW); s.add('riser', 6, 0, 4, [], 0.8); s.add('strings', 16, 0, 15, [D3, A3], 0.34); s.line('reed', 17, 0, T[3], 0.5); return s;
+}
+
+/** 푸른 물의 꿈. 가락이 멀리서 끊어져 들리고, 시간이 다 되어 가면 북이 쫓아온다 */
+function dream(): Sheet {
+  const s = new Sheet(54, 4), n = 20; s.add('drone', 0, 0, n * 4, [D1, A1], 0.6); s.add('sand', 0, 0, n * 4, [], 1.1); s.grid(0, n, 'L.......|L.....L.', 0.42); s.grid(0, n, 'B...............|................|................|................', 0.6);
+  for (let b = 0; b < n; b += 2) { const c = [[D3, A3, D4], [Eb3, Bb3, Eb4], [G3, Bb3, D4], [Fs3, A3, D4], [C4, Eb4, G4]][(b / 2) % 5]; s.add('choir', b, 0, 7.8, c, 0.3, b % 4 ? 'uo' : 'ua'); s.add('strings', b, 0, 8, [c[0] + 24, c[1] + 12], 0.2, 'trem'); s.add('strings', b, 0, 8, [c[0] - 12], 0.3); }
+  for (const b of [1, 5, 9, 13, 17]) s.add('whisper', b, 1, 3.5, [], 0.62);
+  s.line('voice', 2, 0, [[A4, 2], [Bb4, 0.5], [A4, 3]], 0.5, 'uoa'); s.line('voice', 6, 0, T[0], 0.62, 'uaoeao'); s.line('voice', 8, 0, T[1], 0.6, 'uaoeaoe'); s.line('reed', 11, 0, T[2], 0.5); s.line('voice', 14, 0, T[2], 0.62, 'aoaeo', 0); s.line('voice', 16, 0, T[3], 0.55, 'oaeo');
+  [D5, Eb5, D5, A4, Bb4, D5, G4, A4, C5, Bb4].forEach((m, k) => { s.add('pluck', k * 2, 1, 1.5, [m], 0.34, undefined, k % 2 ? 0.8 : -0.8); s.add('pluck', k * 2 + 1, 2.5, 1.5, [m - 12], 0.26, undefined, k % 2 ? -0.8 : 0.8); }); s.add('throat', 10, 0, 12, [D2], 0.5); s.add('scrape', 4, 2, 4, [], 0.35);
+  s.tense(() => { s.grid(0, n, 'X..x..x.X..x..xx|X..x..x.X.x.X.xx', 0.8); s.grid(0, n, 'h.h.h.h.h.h.h.hh', 0.6); s.ostinato(0, n, [D3, D3, Eb3, D3, D3, Eb3, D3, D3], '>..>..>.', 0.55); for (let b = 0; b < n; b += 2) { s.add('strings', b, 0, 8, [D5, Eb5], 0.4, 'trem'); if (b % 4 === 0) s.add('braam', b, 0, 6, [D2], 0.5); } }); return s;
+}
+
 const cache = new Map<Mood, Cue>();
 /** 곡 하나의 악보. 절정이 매끈이에게 목도리를 두르는 순간(결말이 시작되고 8.8초 뒤)에 오도록 finale는 주제의 가운데에서 시작한다 */
 export function cueOf(m: Mood): Cue {
@@ -170,6 +190,8 @@ export function cueOf(m: Mood): Cue {
     case 'duel': c = duel().cue(28, 0, -16.5); break;
     case 'ride': c = ride().cue(36, 4, -13.5); break;
     case 'arena': c = arena().cue(24, 0, -14); break;
+    case 'legend': c = legend().cue(20, 7, -14.5); break;
+    case 'dream': c = dream().cue(20, 0, -19); break;
     case 'lullaby': c = lullaby().cue(24, 0, -20); break;
   }
   cache.set(m, c); return c;
