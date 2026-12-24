@@ -204,6 +204,12 @@ export const KID: Coat = {
   head: (x0, y, z, nz) => { const x = Math.abs(x0); return { c: C(0xe4c594).lerp(C(0xf9eed9), smoothstep(0.08, 0.17, z) * smoothstep(0.02, -0.04, y)).lerp(C(0x8a5f39), 0.7 * smoothstep(0.012, 0.004, Math.abs(y + 0.03 - (x - 0.1) * -0.5)) * smoothstep(0.1, 0.13, x)), pink: headColor(x0, y, z, nz)[1] }; },
   fur: 1, lid: C(0xe4c594), eye: BLUE, shells: 9, suit: 0.1,
 };
+/** 호빵이: 갓 쪄 낸 호빵처럼 하얗고 동그란 고양이. 정수리와 꼬리만 노릇하고 늘 졸린 눈이다 */
+export const HOPPANG: Coat = {
+  body: (x, y, z) => C(0xf4e6cf).lerp(C(0xcf9150), Math.max(smoothstep(-0.44, -0.5, z), smoothstep(0.62, 0.7, y + noise2(x * 14, z * 14) * 0.05) * smoothstep(0.1, -0.05, z) * 0.7)),
+  head: (x0, y, z, nz) => { const x = Math.abs(x0); return { c: C(0xf6ead6).lerp(C(0xcf9150), smoothstep(0.1, 0.13, y + noise2(x0 * 30, z * 30) * 0.02) * smoothstep(0.09, 0.05, x)), pink: headColor(x0, y, z, nz)[1] }; },
+  fur: 1.2, lid: C(0xf4e6cf), eye: ['#ffdc94', '#dd9430', '#7c4a12'], shells: 9, squint: 0.5, jowl: 1.13,
+};
 /** 짭담이: 사진 속 모습 그대로, 등은 치즈색이고 얼굴 가운데와 가슴, 배, 다리는 흰 고양이 */
 const CHEESE = C(0xdb8f4a), CHEESE_DARK = C(0xb06026);
 export const JJABDAM: Coat = {

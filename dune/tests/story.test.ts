@@ -99,6 +99,6 @@ describe('대본', () => {
   it('읽을 시간이 충분하다 (1초에 12자 이하)', () => { for (const c of CHAPTER_TEXT) for (const l of [...c.intro, ...c.outro, ...Object.values(c.talk).flat()] as Line[]) expect(l.text.length / l.sec, l.text).toBeLessThanOrEqual(12); });
   it('앞에서 깔아 둔 말이 뒤에서 돌아온다', () => {
     const all = (i: number) => JSON.stringify(CHAPTER_TEXT[i]);
-    for (const [word, chapters] of [['열쇠', [0, 2]], ['급할수록 천천히', [2, 3, 5]], ['식빵', [1, 2, 5]], ['빨간 목도리', [2, 5]], ['목도리', [3]], ['꼬마', [1, 2, 3]], ['강아지', [1, 2, 3]], ['줄', [1]], ['파란 눈', [2]], ['숨', [0, 1, 3, 4, 5]], ['데리러 간다', [2, 5]]] as const) for (const i of chapters) expect(all(i).includes(word), `${word} ${i + 1}장`).toBe(true);
+    for (const [word, chapters] of [['열쇠', [0, 2]], ['급할수록 천천히', [2, 3, 5]], ['식빵', [1, 2, 5]], ['빨간 목도리', [2, 5]], ['목도리', [3]], ['꼬마', [1, 2, 3]], ['강아지', [1, 2, 3]], ['줄', [1]], ['파란 눈', [2]], ['숨', [0, 1, 3, 4, 5]], ['데리러 간다', [2, 5]], ['호빵', [3, 5]], ['내 옆이 제일 따뜻해', [3, 5]]] as const) for (const i of chapters) expect(all(i).includes(word), `${word} ${i + 1}장`).toBe(true);
   });
 });

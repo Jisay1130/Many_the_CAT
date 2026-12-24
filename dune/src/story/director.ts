@@ -1,5 +1,6 @@
 // 이야기 진행: 제목 → 도입 → 플레이 → 결말 → 다음 장. 자막과 계기판도 여기서 그린다.
 import * as THREE from 'three';
+import type { Mood as Piece } from '../music/cues';
 import { CHAPTER_TEXT, type Line } from './script';
 import { IDLE, type Chapter, type Phase, type Readout, type Stage, type StoryInput } from './stage';
 import { BoxChapter } from './box';
@@ -13,6 +14,8 @@ const MAKE: ((s: Stage) => Chapter)[] = [
   (s) => new BoxChapter(s), (s) => new FlightChapter(s), (s) => new EscapeChapter(s),
   (s) => new DuelChapter(s, false), (s) => new RideChapter(s), (s) => new DuelChapter(s, true),
 ];
+/** 장마다 쓰는 곡. 제목이 떠 있는 동안 미리 굽는다 */
+export const TUNES: Piece[][] = [['hush'], ['desert', 'flight'], ['siege', 'desert'], ['duel', 'desert'], ['desert', 'ride'], ['arena', 'theme', 'lullaby']];
 const CARD = 3.1;
 /** 도입만 여기서 보여 주고, 본편은 탐험 화면에서 하는 장 */
 const DESERT = 2;
@@ -30,7 +33,7 @@ export class Director {
     this.lines = again ? [] : CHAPTER_TEXT[index].intro; this.shot = this.lines[0]?.shot ?? ''; this.stage.talk.open(index);
     $('story').hidden = false; $('story').dataset.phase = 'intro';
     const c = $('card'); c.children[0].textContent = `${index + 1}장`; c.children[1].textContent = CHAPTER_TEXT[index].title; c.classList.add('on'); this.clear();
-    this.stage.sound.boom(0.8, 44, 2.4);
+    this.stage.sound.boom(0.8, 44, 2.4); this.stage.score.tension(0); this.stage.score.prepare(...TUNES[index]);
   }
   close() {
     // 장면을 먼저 치워야 매니와 먼지가 사막으로 돌아온다

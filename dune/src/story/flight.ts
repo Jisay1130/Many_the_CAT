@@ -42,7 +42,7 @@ export class FlightChapter implements Chapter {
     const talkTo = phase === 'intro' && shot.startsWith('crew') ? Number(shot[4]) : -1;
     const f = this.sim, { cat, dust, sound, score } = this.s, H = this.field.height;
     if (phase === 'play' && !f.result) {
-      score.play('flight');
+      score.play('flight'); score.tension(clamp((42 - f.worm) / 26, 0, 1));
       stepFlight(f, { fwd: i.ay, turn: -i.ax, lift: (i.space ? 1 : 0) - (i.down ? 1 : 0) }, dt);
       for (const e of f.events.splice(0)) {
         if (e === 'full') this.s.talk.say('full'); if (e === 'sign' || e === 'close') this.s.talk.say(e);

@@ -42,12 +42,12 @@ export class EscapeChapter implements Chapter {
     const h = this.milk; h.setSuit(true, 1); h.setScarf(false); h.root.visible = true; h.wag = 0; h.root.scale.setScalar(1.5); hall.add(h.root);
     const c = s.cat; c.setSuit(false); c.setScarf(false); c.setBlue(0); c.setVisible(true); c.root.scale.setScalar(1.3); c.root.rotation.set(0, 0, 0); c.root.position.set(0, 0, -5.5); hall.add(c.root);
     this.craft.group.visible = false; sc.add(this.craft.group); this.hall = hall;
-    s.score.play('hush');
+    s.score.play('siege');
   }
   private hall: THREE.Group; private palace: THREE.Group;
 
   update(dt: number, t: number, _i: StoryInput, _p: Phase, _pt: number, shot: string, st: number): Readout {
-    const { cat, dust, sound, score } = this.s, n = this.n, r = this.rig, y = this.gy, milk = this.milk; r.shot(shot);
+    const { cat, dust, sound } = this.s, n = this.n, r = this.rig, y = this.gy, milk = this.milk; r.shot(shot);
     const first = shot !== this.at; this.at = shot;
     this.flash *= Math.exp(-dt * 5);
     if (shot === 'siege') {
@@ -60,7 +60,7 @@ export class EscapeChapter implements Chapter {
       if (++this.tick % 2 === 0) this.army.update(t, 1);
       r.aim(V(24 - st * 0.8, y + 5.5 + st * 0.25, 42 - st), V(0, y + 15, -60), 46, dt, 99, t);
     } else if (shot === 'storm') {
-      if (first) { this.hall.visible = this.palace.visible = false; this.craft.group.visible = true; this.craft.seat.add(cat.root); cat.root.position.set(0, 0, 0); cat.root.scale.setScalar(0.95); n.field.group.visible = false; score.play('none'); sound.thunder(); this.flash = 1; dust.clear(); }
+      if (first) { this.hall.visible = this.palace.visible = false; this.craft.group.visible = true; this.craft.seat.add(cat.root); cat.root.position.set(0, 0, 0); cat.root.scale.setScalar(0.95); n.field.group.visible = false; sound.thunder(); this.flash = 1; dust.clear(); }
       const fog = this.scene.fog as THREE.FogExp2, k = smoothstep(0.4, 4.4, st), g = this.craft.group;
       n.sky.uniforms.uStorm.value = 0.4; fog.density = 0.006 + k * k * 0.05; fog.color.setRGB(0.03 + this.flash * 0.16, 0.034 + this.flash * 0.18, 0.05 + this.flash * 0.24); n.hemi.intensity = 0.9 + this.flash * 5;
       if ((this.boomAt -= dt) < 0) { this.boomAt = 0.8 + Math.random() * 1.2; this.flash = 1; sound.thunder(); r.shake = 0.5; }

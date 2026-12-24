@@ -14,7 +14,10 @@ export class Sound {
     const c = (this.ctx = new AudioContext());
     this.master = c.createGain(); this.master.gain.value = this.muted ? 0 : 0.7;
     const comp = c.createDynamicsCompressor();
+    comp.threshold.value = -11; comp.knee.value = 9; comp.ratio.value = 7; comp.attack.value = 0.004; comp.release.value = 0.22;
     this.master.connect(comp).connect(c.destination);
+    // 다른 탭으로 가면 소리도 쉰다
+    document.addEventListener('visibilitychange', () => void (document.hidden ? c.suspend() : c.resume()));
     this.noise = c.createBuffer(1, c.sampleRate * 3, c.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -44,10 +47,6 @@ export class Sound {
     const am = this.loop(this.filter('lowpass', 210, 1), 0.5, this.purr), po = c.createOscillator(), pg = c.createGain();
     po.frequency.value = 25; pg.gain.value = 0.5; po.connect(pg).connect(am.gain); po.start();
     this.purr.connect(this.master);
-    // 낮게 깔리는 지속음
-    for (const [f, g] of [[55, 0.05], [82.4, 0.03], [110.4, 0.018]]) {
-      const o = c.createOscillator(), a = c.createGain(); o.type = 'triangle'; o.frequency.value = f; a.gain.value = g; o.connect(a).connect(this.master); o.start();
-    }
   }
 
   filter(type: BiquadFilterType, f: number, q: number) {
@@ -116,12 +115,13 @@ export class Sound {
 
   step(run: boolean, rock: boolean) { this.hit('bandpass', rock ? 1500 : 900, 0.8, run ? 0.16 : 0.03, 0.004, run ? 0.11 : 0.07); }
   dig() { this.hit('bandpass', 1300 + Math.random() * 500, 1, 0.16, 0.01, 0.1); }
-  harvest() { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.13, 0.8, i * 0.075, 'triangle')); }
+  // 가락이 있는 효과음은 음악과 같은 D 음계를 쓴다
+  harvest() { [587, 740, 880, 1175].forEach((f, i) => this.tone(f, 0.13, 0.8, i * 0.075, 'triangle')); }
   drink() { for (let i = 0; i < 5; i++) this.tone(420 + (i % 2) * 130, 0.1, 0.09, i * 0.13); }
-  alert() { this.tone(98, 0.3, 1.1, 0, 'triangle'); this.tone(103.8, 0.3, 1.3, 0.06, 'triangle'); }
+  alert() { this.tone(110, 0.3, 1.1, 0, 'triangle'); this.tone(116.5, 0.3, 1.3, 0.06, 'triangle'); }
   breach() { this.hit('lowpass', 240, 1, 1.6, 0.02, 2.4); this.hit('bandpass', 700, 0.5, 0.6, 0.05, 1.8); this.tone(38, 0.8, 1.6); }
-  win() { [392, 494, 587, 784, 988].forEach((f, i) => this.tone(f, 0.12, 2.2, i * 0.16, 'triangle')); }
-  lose() { [294, 277, 233, 196].forEach((f, i) => this.tone(f, 0.16, 1.2, 0.5 + i * 0.28, 'triangle')); }
+  win() { [294, 440, 587, 740, 880].forEach((f, i) => this.tone(f, 0.12, 2.2, i * 0.16, 'triangle')); }
+  lose() { [294, 262, 233, 156].forEach((f, i) => this.tone(f, 0.16, 1.2, 0.5 + i * 0.28, 'triangle')); }
 
   meow() { this.cry(1, 0.6, 0, 1); }
   /** 우유가 짖는 소리. far가 크면 벽 너머에서 울린다 */
