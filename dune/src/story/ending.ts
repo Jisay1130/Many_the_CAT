@@ -54,7 +54,7 @@ export class SleepingDesert {
       for (const q of all) { q.reach = q.lean = q.arch = 0; q.setSuit(false); q.setVisible(true); q.root.rotation.set(0, 0, 0); sc.add(q.root); }
       sc.add(c.bald.tail); c.bald.root.scale.setScalar(1.3); c.milk.root.scale.setScalar(1.36); c.milk.wag = 0.5; for (const q of [c.many, c.kid, c.jjabdam, c.tabby]) q.root.scale.setScalar(q === c.kid ? 1.1 : 1.3);
       const put = (q: Cat, x: number, dy: number, z: number, f: number) => { q.root.position.set(x, y + dy, z); q.root.rotation.y = f; };
-      put(c.milk, 0.86, 0, 5.0, -0.12); put(c.kid, 2.7, 0, 4.3, -0.4); put(c.tabby, -2.6, 0, 4.2, 0.5); put(c.jjabdam, 3.7, 0, 5.3, -0.5); put(c.bald, -0.5, 0.14, 2.7, 0.1); c.hop.root.scale.set(1.55, 1.34, 1.42); put(c.hop, 0.6, 0.14, 2.75, -0.12);
+      put(c.milk, 0.86, 0, 5.0, -0.12); put(c.kid, 2.7, 0, 4.3, -0.4); put(c.tabby, -2.6, 0, 4.2, 0.5); put(c.jjabdam, 3.7, 0, 5.3, -0.5); put(c.bald, -0.5, 0.14, 2.7, 0.1); c.hop.root.scale.set(1.5, 1.38, 1.42); c.hop.wag = 0.2; put(c.hop, 0.6, 0.14, 2.75, -0.12);
     }
     const warm = shot === 'warm'; c.many.setVisible(!warm); c.milk.setVisible(!warm);
     c.hop.root.position.x = 0.6 + (warm ? 0.95 * (1 - smoothstep(0.5, 2.2, st)) : 0);
@@ -70,7 +70,7 @@ export class SleepingDesert {
     c.bald.updateScarf(dt, t); this.others.update(t * 0.35, 0);
     this.n.update(dt, t, V(0, y, 3)); this.s.sound.update(0, 0, true);
     if (Math.random() < dt * 10) this.s.dust.emit({ x: (Math.random() - 0.5) * 26, y: y + Math.random() * 3, z: (Math.random() - 0.5) * 20, vy: 0.2, vx: 0.1, size: 0.05, life: 4, alpha: 0.8, color: 0xffbe3a, glow: 1 });
-    if (warm) rig.aim(V(0.35 - st * 0.02, y + 1.12, 5.35 - st * 0.03), V(0.06, y + 0.74, 2.8), 33, dt, 99, t);
+    if (warm) rig.aim(V(0.35 - st * 0.02, y + 1.12, 5.35 - st * 0.03), V(0.12, y + 0.8, 2.8), 40, dt, 99, t);
     else if (shot === 'night') rig.aim(V(-7.4 + st * 0.12, y + 2.5 + st * 0.05, 14.5 - st * 0.2), V(0.9, y + 2.3, 0), 44, dt, 99, t);
     else { const u = smoothstep(6, 13, st); rig.aim(V(0.1 - u * 8, y + 0.95 + u * 3.2, 8.2 - st * 0.03 + u * 13), V(0.22 + u * 2, y + 0.62 + u * 1.6, 5 - u * 4), 32 + u * 8, dt, late ? 2.4 : 99, t); }
   }

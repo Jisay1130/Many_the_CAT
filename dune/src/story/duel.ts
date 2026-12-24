@@ -38,7 +38,7 @@ export class DuelChapter implements Chapter {
     const sc = this.room;
     this.pals.forEach((q, i) => { q.setSuit(true, 0); q.setScarf(false); q.root.scale.setScalar(i ? 1.3 : 1.1); q.root.visible = !this.arena; const a = -1.08 - i * 0.24; q.root.position.set(-Math.sin(a) * 4.75, 0, -Math.cos(a) * 4.75); q.root.rotation.set(0, a, 0); sc.add(q.root); });
     // 굴의 난로 호빵이. 옆으로 조금 더 동그랗다
-    { const h = this.hop; h.setSuit(false); h.setScarf(false); h.root.visible = !this.arena; h.root.scale.set(1.62, 1.42, 1.5); const a = -1.66; h.root.position.set(-Math.sin(a) * 4.6, 0, -Math.cos(a) * 4.6); h.root.rotation.set(0, a, 0); sc.add(h.root); }
+    { const h = this.hop; h.setSuit(false); h.setScarf(false); h.root.visible = !this.arena; h.root.scale.set(1.62, 1.5, 1.55); h.wag = 0.3; const a = -1.66; h.root.position.set(-Math.sin(a) * 4.6, 0, -Math.cos(a) * 4.6); h.root.rotation.set(0, a, 0); sc.add(h.root); }
     if (!this.arena) return;
     const h = this.milk, c = this.chief; h.setSuit(false); h.setScarf(false); h.root.visible = true; h.wag = 0.2; h.root.scale.setScalar(1.5);
     this.cage.position.set(-6.2, 0, 2.6); this.cage.rotation.y = 2.09; h.root.position.copy(this.cage.position); h.root.rotation.set(0, this.cage.rotation.y, 0);
@@ -189,7 +189,7 @@ export class DuelChapter implements Chapter {
     if (shot === 'many') return cut(w(-1.2, 1.0 + st * 0.01, 0.72), w(-0.04, 0.9, -1.0), 37);
     if (!this.arena) {
       if (shot === 'wide') return cut(V(-6.2 + st * 0.3, 2.9, -5.2 + st * 0.3), V(0, 0.8, 0), 42);
-      if (shot === 'hop') return cut(V(1.75 + st * 0.03, 1.05, 1.0), V(4.55, 0.7, 0.36), 38);
+      if (shot === 'hop') return cut(V(1.75 + st * 0.03, 1.05, 1.0), V(4.55, 0.78, 0.36), 42);
       if (shot === 'pals') return cut(V(1.35, 1.15, -0.55), V(4.3, 0.86, -1.95), 34);
       return cut(w(2.5, 1.15, -1.6), w(0, 0.45, GAP), 34);
     }
@@ -205,7 +205,7 @@ export class DuelChapter implements Chapter {
   private watch(dt: number, t: number, phase: Phase, shot: string, st: number) {
     const cam = this.s.cam.position, me = this.s.cat.headWorld(V(0, 0, 0));
     this.pals.forEach((q, i) => { if (!this.arena) q.root.visible = phase !== 'play' || q.root.position.distanceTo(cam) > 2.2; if (q.root.visible) q.update({ mode: this.arena ? 'idle' : 'loaf', speed: 0, time: t + i * 3, dt, lookAt: me }); });
-    if (!this.arena) { const h = this.hop; h.root.visible = phase !== 'play' || h.root.position.distanceTo(cam) > 2.2; if (h.root.visible) h.update({ mode: 'loaf', speed: 0, time: t + 7, dt, lookAt: shot === 'hop' && st < 2.6 ? V(3.4, 0.3, 1.4) : me }); return; }
+    if (!this.arena) { const h = this.hop; if (shot === 'hop' && st >= 1.8 && st - dt < 1.8) this.s.sound.bark(0, 1); h.root.visible = phase !== 'play' || h.root.position.distanceTo(cam) > 2.2; if (h.root.visible) h.update({ mode: 'loaf', speed: 0, time: t + 7, dt, lookAt: shot === 'hop' && st < 1.8 ? V(3.4, 0.3, 1.4) : me }); return; }
     this.milk.update({ mode: 'idle', speed: 0, time: t + 5, dt, lookAt: me }); if (this.chief.root.visible) this.chief.update({ mode: 'idle', speed: 0, time: t + 2, dt, lookAt: me });
     if (shot === 'cage' && this.barked !== phase) { this.barked = phase; this.s.sound.bark(0, 1); }
   }
