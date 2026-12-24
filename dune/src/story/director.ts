@@ -18,7 +18,7 @@ const MAKE: Record<Id, (s: Stage) => Chapter> = {
   cave: (s) => new DuelChapter(s, false), deep: (s) => new DeepChapter(s), ride: (s) => new RideChapter(s), arena: (s) => new DuelChapter(s, true),
 };
 /** 장마다 쓰는 곡. 제목이 떠 있는 동안 미리 굽는다 */
-const SCORES: Record<Id, Piece[]> = { box: ['hush'], seek: ['desert', 'hush'], flight: ['desert', 'flight'], desert: ['legend', 'siege', 'desert'], cave: ['duel', 'desert'], deep: ['desert', 'dream', 'legend'], ride: ['desert', 'ride'], arena: ['arena', 'theme', 'lullaby'] };
+const SCORES: Record<Id, Piece[]> = { box: ['hush'], seek: ['arrival', 'desert', 'hush'], flight: ['arrival', 'flight', 'desert'], desert: ['legend', 'siege', 'desert'], cave: ['duel', 'desert'], deep: ['desert', 'dream', 'crown'], ride: ['summon', 'ride', 'crown'], arena: ['arena', 'theme', 'lullaby'] };
 export const TUNES: Piece[][] = CHAPTER_TEXT.map((c) => SCORES[c.id]);
 const CARD = 3.1;
 

@@ -36,7 +36,7 @@ export class FlightChapter implements Chapter {
     });
     const c = s.cat; c.setSuit(true, 1); c.setScarf(false); c.setBlue(0); c.setVisible(true); c.root.scale.setScalar(0.95); c.root.position.set(0, 0, 0); c.root.rotation.set(0, 0, 0);
     this.craft.seat.add(c.root); sc.add(this.craft.group, s.dust.points); s.dust.ground = this.field.height; s.dust.clear();
-    s.score.play('desert'); this.vis.set(this.sim.x, this.field.height(this.sim.x, this.sim.z) + this.sim.alt, this.sim.z);
+    s.score.play('arrival'); this.vis.set(this.sim.x, this.field.height(this.sim.x, this.sim.z) + this.sim.alt, this.sim.z);
   }
 
   update(dt: number, t: number, i: StoryInput, phase: Phase, pt: number, shot: string, st: number): Readout {

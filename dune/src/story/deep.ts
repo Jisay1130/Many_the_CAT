@@ -88,7 +88,7 @@ export class DeepChapter implements Chapter {
   private cave(dt: number, t: number, phase: Phase, shot: string, st: number, first: boolean): Readout {
     const { cat, dust, sound, score } = this.s, r = this.rig, h = this.hall, me = cat.headWorld(V(0, 0, 0)), late = phase === 'outro'; r.shot(phase + shot); this.spice = shot === 'drink' && !late ? smoothstep(1.5, 5, st) * 0.7 : 0;
     h.thin(shot === 'hall' || shot === 'roar'); h.water.visible = ['hall', 'pool', 'hall2', 'speech', 'roar'].includes(shot);
-    if (late && shot !== 'wake') score.play('legend'); if (late && first) cat.setBlue(0.7);
+    if (late && shot !== 'wake') score.play('crown'); if (late && first) cat.setBlue(0.7);
     if (first && shot === 'hall2') { sound.whisper(); setTimeout(() => sound.whisper(), 900); } if (first && shot === 'roar') { h.cheer = 1; sound.breach(); r.shake = 0.5; } if (shot === 'roar') h.cheer = 1; else if (shot === 'tabby' && late && st > 1) h.cheer = Math.max(h.cheer, 0.5); if (shot === 'hall2') h.cheer = Math.max(h.cheer, 0.18);
     h.update(dt, t, late ? 0 : ['tabby', 'hop', 'drink'].includes(shot) ? 1 : 0);
     if (Math.random() < dt * 26) dust.emit({ x: (Math.random() - 0.5) * 16, y: Math.random() * 7, z: -14 + Math.random() * 16, vx: 0.05, vy: -0.06, size: 0.03, life: 6, alpha: 0.5, color: 0xffd9a0, glow: 1 });

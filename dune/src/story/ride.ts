@@ -58,7 +58,7 @@ export class RideChapter implements Chapter {
     this.hooks = this.buildHooks(); this.hooks.visible = false; sc.add(this.hooks);
     const c = s.cat; c.setSuit(true, 0); c.setScarf(true, true); c.setBlue(0.7); c.setVisible(true); c.root.scale.setScalar(1.45); c.root.rotation.set(0, 0, 0);
     this.pals.forEach((q, k) => { const x = SIDE + 9 + k * 1.5, z = -1 + k * 0.7; q.setSuit(true, 1 - k); q.setScarf(false); q.root.visible = true; q.root.scale.setScalar(1.5 - k * 0.1); q.root.position.set(x, H(x, z), z); q.root.rotation.set(0, -1.1, 0); sc.add(q.root); });
-    sc.add(c.root, c.tail, s.dust.points); s.dust.ground = H; s.dust.clear(); s.score.play('desert');
+    sc.add(c.root, c.tail, s.dust.points); s.dust.ground = H; s.dust.clear(); s.score.play('summon');
     this.wormPath(0, 0);
   }
   private layout() { const H = this.field.height; this.sim.rocks.forEach((k, n) => { const z = -k.d - this.base; this.rocks[n].position.set(k.x, H(k.x, z) + k.r * 0.5, z); }); this.sim.nips.forEach((k, n) => { const z = -k.d - this.base; this.nips[n].position.set(k.x, H(k.x, z), z); }); }
@@ -153,6 +153,7 @@ export class RideChapter implements Chapter {
     }
     cat.updateScarf(dt, t);
     this.pals.forEach((q, k) => { q.root.visible = !riding; if (!riding) q.update({ mode: 'idle', speed: 0, time: t + k * 4, dt, lookAt: phase === 'intro' && shot === 'foe' ? this.s.cam.position.clone().add(V(-1.2, 0.1, 0)) : D > -200 ? this.head : cat.headWorld(V(0, 0, 0)) }); });
+    if (phase === 'outro') score.play('triumph');
     if (phase === 'outro') this.breakWall(D, shot, st, dt);
     // 함께 달리는 벌레들
     this.mate.forEach((w, n) => {

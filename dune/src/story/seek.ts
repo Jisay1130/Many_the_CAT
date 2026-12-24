@@ -93,13 +93,13 @@ export class SeekChapter implements Chapter {
     sc.add(this.hemi); for (const [x, z] of [[2.4, 1.0], [2.0, 2.2]]) { const f = lightShaft(0.25, 0.9, 7, 0xffd2a0, 0.05); f.position.set(x - 2.6, 0, z); f.rotation.z = -0.72; sc.add(f); this.shafts.push(f); }
     this.seeker.addTo(sc); this.seeker.group.scale.setScalar(1.25);
     const m = s.cat; m.setSuit(false); m.setScarf(false); m.setBlue(0); m.setVisible(true); m.root.scale.setScalar(1.3); const h = this.milk; h.setSuit(true, 0); h.setScarf(true); h.wag = 0.4; h.root.visible = true; h.root.scale.setScalar(1.5);
-    this.enterRoom(); s.score.play('desert');
+    this.enterRoom();
   }
   private enterRoom() { const { cat, dust, renderer } = this.s; this.scene = this.room; this.room.add(cat.root, this.milk.root, this.milk.tail, dust.points); dust.ground = () => 0; dust.clear(); renderer.toneMappingExposure = 0.95; setFurRim(0.4); this.s.sound.scene(0, 0); }
 
   update(dt: number, t: number, i: StoryInput, phase: Phase, _pt: number, shot: string, st: number): Readout {
     const { cat, dust, sound, score, grade } = this.s, q = this.sim, h = this.milk, r = this.rig, key = phase === 'play' ? (q.phase === 'catch' ? 'grab' : 'play') : phase + shot, first = key !== this.at; this.at = key; r.shot(key);
-    if (phase === 'intro' && shot === 'arrive') { if (first) { this.land ??= new Landing(this.s); this.land.enter(h); this.scene = this.land.scene; } this.land!.update(dt, t, st, r, h); return {}; }
+    if (phase === 'intro' && shot === 'arrive') { if (first) { this.land ??= new Landing(this.s); this.land.enter(h); this.scene = this.land.scene; score.play('arrival'); } this.land!.update(dt, t, st, r, h); return {}; }
     if (this.scene !== this.room) this.enterRoom();
     const night = phase !== 'intro' || ['box', 'slit', 'dot'].includes(shot); score.play(night ? 'hush' : 'desert');
     this.day.visible = !night; this.moon.visible = night; this.hemi.intensity = night ? 0.42 : 2.2; this.slits.emissive.set(night ? 0x86a8ff : 0xffd9a0); this.slits.emissiveIntensity = night ? 1.4 : 6; this.table.visible = !night; this.carton.visible = night; for (const f of this.shafts) f.visible = !night;

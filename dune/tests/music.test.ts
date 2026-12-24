@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { T, cueOf, type Mood } from '../src/music/cues';
+import { SHARED, T, cueOf, type Mood } from '../src/music/cues';
 import tunes from '../src/music/tunes.json';
 
 const ALL = Object.keys(tunes) as Mood[], files = Object.keys(import.meta.glob('../src/music/baked/*.m4a'));
 describe('음악', () => {
   it('구운 파일과 되풀이할 자리가 악보와 맞는다 (다르면 npm run music)', () => {
     for (const m of ALL) {
-      const { len, from, start, notes } = cueOf(m), name = m === 'finale' ? 'theme' : m;
+      const { len, from, start, notes } = cueOf(m), name = SHARED[m] ?? m;
       expect(tunes[m]).toEqual({ len, from, start }); expect(files.some((f) => f.endsWith(`/${name}.m4a`)), name).toBe(true); expect(files.some((f) => f.endsWith(`/${name}-tense.m4a`)), `${name} 긴장`).toBe(notes.some((n) => n.s));
     }
   });

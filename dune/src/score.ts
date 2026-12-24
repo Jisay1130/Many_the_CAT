@@ -6,8 +6,8 @@ import tunes from './music/tunes.json';
 interface Cue { len: number; from: number; start: number }
 const FILES = import.meta.glob<string>('./music/baked/*.m4a', { query: '?url', import: 'default', eager: true });
 const cueOf = (m: Piece): Cue => tunes[m];
-/** finale는 theme과 같은 곡을 절정 앞에서 시작한다 */
-const fileOf = (m: Piece) => (m === 'finale' ? 'theme' : m);
+/** finale는 theme을, triumph는 crown을 절정 앞에서 시작한다 */
+const fileOf = (m: Piece): Piece => (m === 'finale' ? 'theme' : m === 'triumph' ? 'crown' : m);
 interface Tune { bed: AudioBuffer; tense?: AudioBuffer }
 
 export type Mood = 'none' | Piece;

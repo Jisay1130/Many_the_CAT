@@ -1,7 +1,7 @@
 // 악단. 모든 악기를 WebAudio로 합성한다. 녹음이나 음원 파일은 쓰지 않는다.
 export type Inst =
-  | 'drone' | 'strings' | 'spic' | 'brass' | 'braam' | 'choir' | 'chant' | 'voice' | 'throat' | 'reed' | 'pipes' | 'pluck'
-  | 'taiko' | 'tom' | 'dum' | 'tek' | 'boom' | 'heart' | 'metal' | 'scrape' | 'whisper' | 'riser' | 'sand';
+  | 'drone' | 'strings' | 'spic' | 'brass' | 'braam' | 'choir' | 'chant' | 'voice' | 'throat' | 'reed' | 'pipes' | 'pluck' | 'organ'
+  | 'taiko' | 'tom' | 'dum' | 'tek' | 'boom' | 'heart' | 'metal' | 'scrape' | 'whisper' | 'riser' | 'sand' | 'crash' | 'bell';
 /** t, d: 초. n: MIDI 음높이. b가 있으면 n을 차례로 잇는 가락이고, 없으면 함께 울리는 화음이다 */
 export interface Note { i: Inst; t: number; d: number; n: number[]; v: number; b?: number[]; x?: string; p?: number; /** 긴장할 때만 들리는 층 */ s?: 1 }
 
@@ -40,7 +40,7 @@ const curve = (k: number) => { const a = new Float32Array(1025), m = Math.tanh(k
 const SOFT = curve(1.6), WARM = curve(3), HARD = curve(9);
 
 export class Band {
-  private hall: ConvolverNode; private seats: Record<string, GainNode>; private banks = new Map<string, GainNode>(); private r: () => number; private noise: AudioBuffer; private reedWave: PeriodicWave;
+  private hall: ConvolverNode; private seats: Record<string, GainNode>; private banks = new Map<string, GainNode>(); private r: () => number; private noise: AudioBuffer; private reedWave: PeriodicWave; private organWave: PeriodicWave;
   constructor(private c: BaseAudioContext, out: AudioNode, seed: number) {
     this.r = rng(seed); this.noise = noiseOf(c);
     const mix = this.gain(0.5), low = this.filter('lowshelf', 85, 1), mid = this.filter('peaking', 2300, 0.55), air = this.filter('highshelf', 4800, 1);
@@ -50,6 +50,8 @@ export class Band {
     const seat = (pan: number, dry: number, send: number, drive = false) => { const g = this.gain(1), p = c.createStereoPanner(); p.pan.value = pan; let from: AudioNode = g; if (drive) { const w = c.createWaveShaper(); w.curve = WARM; g.connect(w); from = w; } from.connect(p); p.connect(this.gain(dry)).connect(mix); p.connect(this.gain(send)).connect(this.hall); return g; };
     this.seats = { sub: seat(0, 1, 0.03), low: seat(0, 0.8, 0.22), brL: seat(-0.4, 0.62, 0.5), brR: seat(0.4, 0.62, 0.5), stL: seat(-0.65, 0.55, 0.45), stR: seat(0.65, 0.55, 0.45), chL: seat(-0.55, 0.42, 0.75), chR: seat(0.55, 0.42, 0.75), solo: seat(0.06, 0.6, 0.62), reed: seat(-0.18, 0.55, 0.55), drum: seat(0, 0.62, 0.24, true), drL: seat(-0.45, 0.5, 0.3, true), drR: seat(0.45, 0.5, 0.3, true), peL: seat(-0.6, 0.55, 0.32), peR: seat(0.6, 0.55, 0.32), far: seat(0, 0.12, 0.95) };
     const h = [0, 1, 0.42, 0.62, 0.24, 0.36, 0.13, 0.17, 0.07, 0.08, 0.04, 0.03]; this.reedWave = c.createPeriodicWave(new Float32Array(h.length), new Float32Array(h));
+    // 오르간의 관: 16, 8, 5⅓, 4, 2⅔, 2, 1⅓, 1피트. 한 옥타브 아래를 기준으로 쌓는다
+    const o = new Float32Array(33); for (const [k, a] of [[1, 0.62], [2, 1], [3, 0.3], [4, 0.72], [5, 0.07], [6, 0.34], [8, 0.42], [10, 0.05], [12, 0.2], [16, 0.22], [24, 0.08], [32, 0.07]]) o[k] = a; this.organWave = c.createPeriodicWave(new Float32Array(33), o);
   }
   private gain(v: number) { const g = this.c.createGain(); g.gain.value = v; return g; }
   private filter(type: BiquadFilterType, f: number, q: number) { const n = this.c.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; n.frequency.automationRate = n.detune.automationRate = n.Q.automationRate = n.gain.automationRate = 'k-rate'; return n; }
@@ -134,6 +136,20 @@ export class Band {
       for (const [q, c, a] of [[1, -13, 1], [1, 0, 1], [1, 12, 1], [0.5, 4, 0.9], [2, -5, 0.35]]) { const o = this.osc('sawtooth', hz(m) * q, t, end, c - 45); o.detune.setValueAtTime(c - 45, t); o.detune.linearRampToValueAtTime(c, t + 0.1); o.connect(this.gain(a)).connect(sum); }
       const growl = this.gain(0.8), l = this.osc('sawtooth', 27 + k * 2, t, end), lg = this.gain(0.2); l.connect(lg).connect(growl.gain);
       sum.connect(this.shape(WARM)).connect(lp).connect(growl).connect(g); g.connect(this.seats[k % 2 ? 'brR' : 'brL']); g.connect(this.gain(0.5)).connect(this.seats.low);
+    });
+  }
+
+  /** 돌로 된 홀을 채우는 파이프 오르간. 세게 치면 혀관이 더해진다. x가 '<'이면 스웰 상자를 열듯 끝까지 커진다 */
+  private organ(t: number, d: number, v: number, e: Note) {
+    const end = t + d + 1.4, open = e.x === '<';
+    e.n.forEach((m, k) => {
+      const f = hz(m), g = this.gain(0), lp = this.filter('lowpass', 1200 + v * 5200, 0.4), low = m < 50; g.gain.setValueAtTime(0, t);
+      if (open) { lp.frequency.setValueAtTime(420, t); lp.frequency.exponentialRampToValueAtTime(1200 + v * 5200, t + d); g.gain.linearRampToValueAtTime(v * 0.05, t + 0.12); g.gain.exponentialRampToValueAtTime(v * 0.21, t + d); } else { g.gain.linearRampToValueAtTime(v * 0.21, t + 0.07); g.gain.setValueAtTime(v * 0.21, t + d); }
+      g.gain.setTargetAtTime(0, t + d, 0.13);
+      for (const [c, side] of [[-4, 'stL'], [5, 'stR']] as const) { const o = this.osc('sine', f / 2, t, end, c + this.r() * 2), p = this.gain(1); o.setPeriodicWave(this.organWave); o.connect(lp); p.gain.value = 0.5; g.connect(p).connect(this.seats[side]); }
+      if (v > 0.55) { const s = this.gain((v - 0.45) * (low ? 0.9 : 0.5)), q = this.filter('lowpass', low ? 1100 : 2600, 0.7); for (const c of [-3, 4]) this.osc('sawtooth', f, t, end, c).connect(q); q.connect(s).connect(lp); }
+      lp.connect(g); g.connect(this.gain(0.7)).connect(this.seats.far); if (low && k === 0) { const s = this.osc('sine', f, t, end), a = this.gain(0.5); s.connect(a); const q = this.gain(0); q.gain.setValueAtTime(0, t); q.gain.linearRampToValueAtTime(v * 0.4, t + (open ? d : 0.15)); q.gain.setTargetAtTime(0, t + d, 0.15); a.connect(q).connect(this.seats.sub); }
+      if (!open) { const n = this.hiss(t, t + 0.1), a = this.gain(0); this.hit(a.gain, t, v * 0.03, 0.06, 0.006); n.connect(this.filter('bandpass', Math.min(6000, f * 4), 2)).connect(a).connect(this.seats.stL); }
     });
   }
 
@@ -225,6 +241,14 @@ export class Band {
   private metal(t: number, _d: number, v: number) {
     const f = 118 + this.r() * 14; for (const [k, a, d] of [[1, 0.5, 3.2], [1.47, 0.42, 2.6], [2.09, 0.36, 2.1], [2.76, 0.26, 1.5], [4.13, 0.18, 1], [5.87, 0.12, 0.6]]) { const o = this.osc('triangle', f * k, t, t + d + 0.1), g = this.gain(0); this.hit(g.gain, t, v * a * 0.35, d, 0.002); o.connect(g); g.connect(this.seats.drum); g.connect(this.gain(0.5)).connect(this.seats.far); }
     const n = this.hiss(t, t + 0.4), g = this.gain(0); this.hit(g.gain, t, v * 0.4, 0.22, 0.001); n.connect(this.filter('bandpass', 3100, 0.8)).connect(g).connect(this.seats.drR);
+  }
+  /** 맞부딪친 큰 심벌 */
+  private crash(t: number, _d: number, v: number) {
+    for (const side of ['peL', 'peR']) { const n = this.hiss(t, t + 4.4), hp = this.filter('highpass', 2100, 0.5), pk = this.filter('peaking', 5200 + this.r() * 1500, 0.8), g = this.gain(0); pk.gain.value = 6; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * 0.3, t + 0.004); g.gain.exponentialRampToValueAtTime(v * 0.1, t + 0.35); g.gain.exponentialRampToValueAtTime(0.0001, t + 4.2); n.connect(hp).connect(pk).connect(g); g.connect(this.seats[side]); g.connect(this.gain(0.35)).connect(this.seats.far); }
+  }
+  /** 성벽만 한 종 */
+  private bell(t: number, _d: number, v: number) {
+    for (const [k, a, d] of [[0.5, 0.5, 6], [1, 0.62, 5], [1.189, 0.34, 3.6], [1.498, 0.24, 3], [2, 0.42, 2.8], [2.67, 0.16, 1.6], [3.01, 0.14, 1.3], [4.2, 0.1, 0.7]]) { const o = this.osc('sine', 146.83 * k, t, t + d + 0.1, (this.r() - 0.5) * 6), g = this.gain(0); this.hit(g.gain, t, v * a * 0.34, d, 0.003); o.connect(g); g.connect(this.seats.peR); g.connect(this.gain(0.7)).connect(this.seats.far); }
   }
   private scrape(t: number, d: number, v: number) {
     const n = this.hiss(t, t + d + 0.4), a = this.filter('bandpass', 500, 14), b = this.filter('bandpass', 1300, 18), g = this.gain(0), up = this.r() < 0.5; for (const [q, f] of [[a, 430], [b, 1210]] as const) { q.frequency.setValueAtTime(f * (up ? 0.8 : 1.35), t); q.frequency.exponentialRampToValueAtTime(f * (up ? 1.4 : 0.75), t + d); n.connect(q).connect(g); }
