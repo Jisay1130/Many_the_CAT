@@ -162,6 +162,8 @@ export interface Coat {
   slit?: boolean;
   /** 강아지의 몸과 얼굴을 쓴다 */
   dog?: boolean;
+  /** 강아지 가운데 비숑. 옷을 입지 않고 머리가 공처럼 둥글다 */
+  bichon?: boolean;
 }
 type Iris = [string, string, string];
 const GREEN: Iris = ['#c9cf86', '#a3b06a', '#5f7040'], BLUE: Iris = ['#7fd8ff', '#1f8cff', '#0b3fd0'];
@@ -203,6 +205,12 @@ export const KID: Coat = {
   body: (x, y, z) => C(0xe2c08d).lerp(C(0xf5e6cb), smoothstep(0.36, 0.24, y)).lerp(C(0x7a5432), Math.max(smoothstep(-0.95, -1.0, z), 0.55 * smoothstep(0.35, 0.8, Math.sin(z * 30 + noise2(x * 9, y * 9) * 2)) * smoothstep(0.2, 0.3, y) * smoothstep(-0.1, 0.1, Math.abs(z + 0.5) - 0.3))),
   head: (x0, y, z, nz) => { const x = Math.abs(x0); return { c: C(0xe4c594).lerp(C(0xf9eed9), smoothstep(0.08, 0.17, z) * smoothstep(0.02, -0.04, y)).lerp(C(0x8a5f39), 0.7 * smoothstep(0.012, 0.004, Math.abs(y + 0.03 - (x - 0.1) * -0.5)) * smoothstep(0.1, 0.13, x)), pink: headColor(x0, y, z, nz)[1] }; },
   fur: 1, lid: C(0xe4c594), eye: BLUE, shells: 9, suit: 0.1,
+};
+/** 호빵이: 갓 쪄 낸 호빵처럼 동그란 비숑. 머리털이 귀까지 한 덩어리로 부풀었고, 졸린 눈을 하고 있다 */
+export const HOPPANG: Coat = {
+  body: (x, y, z) => C(0xfefcf8).lerp(C(0xf0e4d2), 0.45 * noise2(x * 12 + 5, z * 12 + y * 8) * smoothstep(0.45, 0.08, y)),
+  head: (x, y, z) => ({ c: C(0xfffdf9).lerp(C(0xf3dcbd), 0.5 * smoothstep(0.19, 0.25, Math.abs(x)) * smoothstep(0.1, 0.0, y) * smoothstep(-0.2, -0.1, y) + 0.3 * smoothstep(0.2, 0.26, z)), pink: 0 }),
+  fur: 1.3, lid: C(0xf8f2e8), eye: ['#38241a', '#1d120d', '#0b0706'], shells: 12, squint: 0.34, dog: true, bichon: true,
 };
 /** 짭담이: 사진 속 모습 그대로, 등은 치즈색이고 얼굴 가운데와 가슴, 배, 다리는 흰 고양이 */
 const CHEESE = C(0xdb8f4a), CHEESE_DARK = C(0xb06026);
@@ -282,6 +290,21 @@ function dogHeadSdf() {
     d = -smin(-d, S(x, y, z, DOG_EYE[0], DOG_EYE[1], 0.19, 0.03, 0.028, 0.04), 0.02);
     d = smin(d, S(x - (0.06 - y) * 0.3, y, z, 0.225, -0.012, -0.02, 0.05, 0.135, 0.088), 0.02);
     return d - 0.0045 * Math.sin(x0 * 62 + y * 20) * Math.sin(y * 58 + 1) * Math.sin(z * 60 + x0 * 18) * smoothstep(0.2, 0.1, z);
+  };
+}
+
+/** 비숑의 머리: 귀까지 한 덩어리로 다듬은 솜사탕 */
+const BICHON_EYE: V3 = [0.079, 0.02, 0.176];
+function bichonHeadSdf() {
+  const S = (x: number, y: number, z: number, cx: number, cy: number, cz: number, rx: number, ry: number, rz: number) => (len((x - cx) / rx, (y - cy) / ry, (z - cz) / rz) - 1) * Math.min(rx, ry, rz);
+  return (x0: number, y: number, z: number) => {
+    const x = Math.abs(x0);
+    let d = S(x, y, z, 0, 0.05, -0.025, 0.25, 0.225, 0.205);
+    d = smin(d, S(x, y, z, 0.13, -0.045, 0.0, 0.13, 0.13, 0.13), 0.09);
+    d = smin(d, S(x, y, z, 0, -0.08, 0.07, 0.15, 0.1, 0.13), 0.08);
+    d = smin(d, S(x, y, z, 0, -0.045, 0.19, 0.062, 0.05, 0.078), 0.035);
+    d = -smin(-d, S(x, y, z, BICHON_EYE[0], BICHON_EYE[1], 0.212, 0.032, 0.03, 0.04), 0.022);
+    return d - 0.005 * Math.sin(x0 * 48 + y * 18) * Math.sin(y * 46 + 1) * Math.sin(z * 50 + x0 * 16) * smoothstep(0.2, 0.08, z);
   };
 }
 
@@ -423,7 +446,7 @@ function eyeTexture([a, b, d]: Iris, slit = false) {
 export interface CatPose { mode: Mode; speed: number; time: number; dt: number; lookAt?: THREE.Vector3; sleepy?: boolean; flop?: boolean }
 
 /** 몸과 머리의 모양은 한 번만 빚어 모든 고양이가 나눠 쓴다 */
-const shapes: Record<'cat' | 'dog', { body?: THREE.BufferGeometry; head?: THREE.BufferGeometry }> = { cat: {}, dog: {} };
+const shapes: Record<'cat' | 'dog' | 'bichon', { body?: THREE.BufferGeometry; head?: THREE.BufferGeometry }> = { cat: {}, dog: {}, bichon: {} };
 const copy = (g: THREE.BufferGeometry) => { const o = new THREE.BufferGeometry(); for (const k of Object.keys(g.attributes)) o.setAttribute(k, g.attributes[k]); o.setIndex(g.index); return o; };
 
 const cast = new Map<Coat, Cat>();
@@ -532,14 +555,14 @@ export class Cat {
     const H = this.head;
     this.bones[B.neck].add(H);
     H.position.set(0, 0.2, 0.13); H.scale.x = this.coat.jowl ?? 1;
-    const dog = !!this.coat.dog, shape = shapes[dog ? 'dog' : 'cat'], [ex, ey, ez] = dog ? DOG_EYE : [0.081, 0.021, 0.131], es = dog ? 0.66 : 1;
-    const g = copy(shape.head ??= dog ? surfaceNets(dogHeadSdf(), [-0.36, -0.24, -0.26], [0.36, 0.31, 0.32], 0.0085) : surfaceNets(headSdf(), [-0.26, -0.2, -0.24], [0.26, 0.35, 0.27], 0.0085)), len0 = this.coat.fur;
+    const dog = !!this.coat.dog, puff = !!this.coat.bichon, shape = shapes[puff ? 'bichon' : dog ? 'dog' : 'cat'], [ex, ey, ez] = puff ? BICHON_EYE : dog ? DOG_EYE : [0.081, 0.021, 0.131], es = puff ? 0.72 : dog ? 0.66 : 1;
+    const g = copy(shape.head ??= dog ? surfaceNets(puff ? bichonHeadSdf() : dogHeadSdf(), [-0.36, -0.24, -0.26], [0.36, 0.31, 0.32], 0.0085) : surfaceNets(headSdf(), [-0.26, -0.2, -0.24], [0.26, 0.35, 0.27], 0.0085)), len0 = this.coat.fur;
     paint(g, (x, y, z, nz) => {
       const { c: base, pink } = this.coat.head(x, y, z, nz);
       const eye = z > 0.08 ? Math.hypot(Math.abs(x) - (dog ? ex : 0.083), y - ey) / es : 1;
       const c = base.lerp(SKIN, pink * 0.85);
       if (eye < 0.05) c.lerp(new THREE.Color(0x1a1412), 1 - smoothstep(0.034, 0.041, eye));
-      if (dog) return { c, fur: eye < 0.04 || len(x, y + 0.03, (z - 0.25) * 0.8) < 0.034 ? 0 : lerp(1.05, 0.26, Math.max(smoothstep(0.12, 0.2, z), 0.8 * smoothstep(0.085, 0.045, eye * es))) };
+      if (dog) return { c, fur: eye < 0.04 || len(x, y + 0.03, (z - 0.25) * 0.8) < 0.034 ? 0 : lerp(puff ? 1.3 : 1.05, 0.26, Math.max(smoothstep(0.12, 0.2, z), 0.8 * smoothstep(0.085, 0.045, eye * es))) };
       const muzzle = smoothstep(0.13, 0.19, z) * smoothstep(0.05, -0.02, y);
       return { c, fur: len0 * (eye < 0.037 || len(x, y + 0.033, (z - 0.205) * 0.6) < 0.024 ? 0 : pink > 0.3 ? 0.2 : y > 0.15 ? 0.35 : lerp(1, 0.22, Math.max(muzzle, smoothstep(0.1, 0.16, z) * 0.6))) };
     });
@@ -574,7 +597,7 @@ export class Cat {
       rim.position.y = 0.0465 * Math.cos(1.31);
       lid.add(rim);
       const tilt = new THREE.Group();
-      tilt.position.copy(e.position); tilt.rotation.set(0, s * 0.3, dog ? 0 : -s * 0.24, 'YZX'); tilt.scale.set(es, es, 0.76 * es);
+      tilt.position.copy(e.position); tilt.rotation.set(0, s * 0.3, puff ? -s * 0.2 : dog ? 0 : -s * 0.24, 'YZX'); tilt.scale.set(es, es, 0.76 * es);
       tilt.add(lid); H.add(tilt); this.lids.push(lid);
     }
     const noseShape = new THREE.Shape();
@@ -650,7 +673,7 @@ export class Cat {
   /** red: 우유의 빨간 체크 목도리. 아니면 분홍 스카프 */
   setScarf(on: boolean, red = !!this.coat.dog) { this.loop.material = this.scarf.mesh.material = red ? this.red : this.pinkCloth; this.wearing = on; this.loop.visible = on; this.collar.visible = this.collared && !on; this.scarf.mesh.visible = on && this.root.visible; }
   /** gear: 0 옷만, 1 목 테까지, 2 코 호스까지 */
-  setSuit(on: boolean, gear = on ? 2 : 0) { if (this.coat.dog) { on = true; gear = 0; } // 우유는 언제나 제 옷을 입는다
+  setSuit(on: boolean, gear = on ? 2 : 0) { if (this.coat.dog) { on = !this.coat.bichon; gear = 0; } // 우유는 언제나 제 옷을 입고, 호빵이는 털이면 충분하다
     this.uSuit.value = on ? 1 : 0; this.suit.visible = on; this.hose.visible = gear > 1; this.collared = gear > 0; this.collar.visible = this.collared && !this.wearing; }
   /** 캣닢을 많이 먹을수록 눈이 파래진다 (0~1) */
   setBlue(k: number) {
@@ -739,7 +762,7 @@ export class Cat {
     const open = clamp(Math.sin(clamp(this.meowT / 0.75, 0, 1) * Math.PI) * 1.5, 0, 1);
     const lick = this.lickT < 1.3 ? Math.abs(Math.sin((this.lickT / 1.3) * Math.PI * 2)) : 0;
     // 눈꺼풀 각도: 뜬 눈 -0.42, 감은 눈 0.95
-    const lid = sleepy || this.blink < 0 ? 0.95 : this.coat.dog ? -0.85 : lerp(-0.42, -0.62, Math.max(open, run)) + loaf * 0.24 + (this.coat.squint ?? 0) * (1 - open);
+    const lid = sleepy || this.blink < 0 ? 0.95 : this.coat.dog ? -0.85 + (this.coat.squint ?? 0) : lerp(-0.42, -0.62, Math.max(open, run)) + loaf * 0.24 + (this.coat.squint ?? 0) * (1 - open);
     for (const l of this.lids) l.rotation.x += (lid - l.rotation.x) * k(26);
     this.maw.scale.set(1, Math.max(0.001, open), 1);
     this.maw.visible = open > 0.03;

@@ -17,7 +17,7 @@ import { Hud } from './hud';
 import { Score, type Mood } from './score';
 import { Talk } from './story/talk';
 import { Crowd, Thumper, figureGeometry } from './story/props';
-import { Director } from './story/director';
+import { Director, TUNES } from './story/director';
 import { CHAPTER_TEXT, VISIONS } from './story/script';
 import type { StoryInput } from './story/stage';
 import { NO_INPUT, RULES, createSim, nearestPlant, rulesFor, step, storyRules, type GameEvent, type Input, type Sim } from './sim';
@@ -113,7 +113,7 @@ addEventListener('keydown', (e) => {
     if (e.code === 'KeyM') sound.toggle();
     return;
   }
-  if (screen !== 'play') { if (screen === 'pause' && e.code === 'Escape' && !e.repeat) { hud.hideMenu(); resume(); } return; }
+  if (screen !== 'play') { if (e.code === 'KeyM' && !e.repeat) sound.toggle(); if (screen === 'pause' && e.code === 'Escape' && !e.repeat) { hud.hideMenu(); resume(); } return; }
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   keys.add(e.code);
   if (e.repeat) return;
@@ -161,7 +161,7 @@ let screen: Screen = 'title', sim: Sim = createSim(1);
 let time = 0, shake = 0, endT = 0, fade = 0, digT = 0, trailT = 0, strike = 0, mound = 0, pulseT = 0, landed = false, titleT = 5, gaze = 0;
 const seen = new Set<string>();
 /** 지금 진행하는 이야기 장. 자유 탐험이면 -1 */
-let chapter = -1, vision = 0, paused: Screen = 'play', mood: Mood = 'none';
+let chapter = -1, vision = 0, paused: Screen = 'play';
 let save = load(), kept = 0, stored = true;
 cat.setScarf(save.up.suit > 0);
 const look = new THREE.Vector3(), camPos = new THREE.Vector3(), tmp = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
@@ -183,7 +183,7 @@ const director = new Director({ cam, cat, dust, renderer, sound, score, talk, gr
   won: (i) => { director.close(); chapterDone(i); },
   lost(i, title, text) { director.close(); toDesert(); screen = 'end'; hud.lost(title, text, () => startChapter(i, true), openStory); },
 });
-function toDesert() { chapter = -1; talk.clear(); talk.show(true); watchers.group.visible = false; grade.uniforms.uNight.value = 0; dust.uniforms.uTint.value.setRGB(1, 1, 1); world.night(false); score.play('none'); sound.scene(0, 0); sound.update(0, 0, false); thumper.group.visible = false; worm.group.visible = false; cat.setSuit(false); cat.setBlue(blueness()); cat.setScarf(save.up.suit > 0); hud.show(false); grades.uSpice.value = grades.uWarp.value = grades.uDanger.value = 0; }
+function toDesert(tune: Mood = 'none') { chapter = -1; talk.clear(); talk.show(true); watchers.group.visible = false; grade.uniforms.uNight.value = 0; dust.uniforms.uTint.value.setRGB(1, 1, 1); world.night(false); score.play(tune); score.tension(0); sound.scene(0, 0); sound.update(0, 0, false); thumper.group.visible = false; worm.group.visible = false; cat.setSuit(false); cat.setBlue(blueness()); cat.setScarf(save.up.suit > 0); hud.show(false); grades.uSpice.value = grades.uWarp.value = grades.uDanger.value = 0; }
 /** 이야기를 볼수록, 탐험을 거듭할수록 눈이 파래진다 */
 const blueness = () => clamp(Math.max(save.story / 6, (save.stage - 1) / 8), 0, 1);
 function startChapter(i: number, again = false) {
@@ -194,11 +194,11 @@ function startChapter(i: number, again = false) {
 function chapterDone(i: number) {
   const gift = finishChapter(save, i), ok = store(save);
   // 3장은 밤의 가방 앞에 머문 채로 결과를 보여 준다
-  if (i === 2) chapter = -1; else toDesert();
+  if (i === 2) chapter = -1; else toDesert(i === CHAPTER_TEXT.length - 1 ? 'lullaby' : 'theme');
   screen = 'end';
   hud.chapterEnd(i, gift, ok, i + 1 < CHAPTER_TEXT.length ? () => startChapter(i + 1) : null, openStory);
 }
-function openStory() { toDesert(); screen = 'title'; titleT = 5; hud.chapters(save.story, (i) => startChapter(i), toTitle); }
+function openStory() { toDesert(menuTune()); screen = 'title'; titleT = 5; hud.chapters(save.story, (i) => startChapter(i), toTitle); }
 function beginFree() { toDesert(); begin(); }
 
 function begin() {
@@ -231,10 +231,13 @@ function openBag(focus?: UpgradeId) {
     openBag(id);
   }, beginFree, () => { save = newSave(); store(save); cat.setScarf(false); toTitle(); }, focus);
 }
-function toTitle() { toDesert(); renderer.toneMappingExposure = 0.86; screen = 'title'; titleT = 5; cat.setVisible(true); cat.root.scale.setScalar(CAT_SCALE); hud.title(save, { story: () => startChapter(Math.min(save.story, CHAPTER_TEXT.length - 1)), chapters: openStory, free: beginFree, bag: () => openBag() }); }
+function toTitle() { toDesert(menuTune()); renderer.toneMappingExposure = 0.86; screen = 'title'; titleT = 5; cat.setVisible(true); cat.root.scale.setScalar(CAT_SCALE); hud.title(save, { story: () => startChapter(Math.min(save.story, CHAPTER_TEXT.length - 1)), chapters: openStory, free: beginFree, bag: () => openBag() }); }
+/** 첫 화면의 음악. 브라우저가 소리를 허락한 뒤(처음 누른 뒤)부터 나온다 */
+const menuTune = (): Mood => (!sound.ctx ? 'none' : score.mood === 'lullaby' ? 'lullaby' : 'theme');
+for (const k of ['pointerdown', 'keydown']) addEventListener(k, () => { if (sound.ctx || screen !== 'title') return; sound.start(); score.play('theme'); }, { capture: true });
 function quit() { if (director.active) { director.close(); toTitle(); return; } finish(); worm.group.visible = false; world.sand.uStrike.value.w = 0; hud.show(false); toTitle(); }
-function pause() { if (screen !== 'play' && screen !== 'story') return; paused = screen; mood = score.mood; talk.show(false); screen = 'pause'; score.play('none'); sound.scene(0, 0); keys.clear(); document.exitPointerLock?.(); sound.update(0, 0, false); hud.pause(resume, quit, chapter); }
-function resume() { screen = paused; keys.clear(); pressed.clear(); talk.show(true); score.play(mood); if (screen === 'play') lock(); }
+function pause() { if (screen !== 'play' && screen !== 'story') return; paused = screen; talk.show(false); screen = 'pause'; score.hold(true); sound.scene(0, 0); keys.clear(); document.exitPointerLock?.(); sound.update(0, 0, false); hud.pause(resume, quit, chapter); }
+function resume() { screen = paused; keys.clear(); pressed.clear(); talk.show(true); score.hold(false); if (screen === 'play') lock(); }
 
 function handle(e: GameEvent) {
   const w = sim.worm, c = sim.cat;
@@ -446,6 +449,7 @@ function updateGame(dt: number) {
   cam.lookAt(look);
 
   const near = clamp(1 - dist / 70, 0, 1) * (w.state === 'dive' ? 0.4 : 1);
+  score.tension(w.state === 'telegraph' || w.state === 'breach' ? clamp(1.5 - dist / 60, 0, 1) : w.state === 'hunt' ? 0.35 + near * 0.5 : near * near * 0.3);
   sound.update(near, w.state === 'breach' ? clamp(1.3 - dist / 60, 0, 1) : w.state === 'telegraph' ? 0.45 * near : w.state === 'hunt' ? 0.22 * near : 0, playing && c.mode === 'loaf' || sim.phase === 'won');
   grade.uniforms.uDanger.value += ((w.state === 'telegraph' && dist < 12 ? 1 : w.state === 'hunt' ? near * 0.5 : 0) - grade.uniforms.uDanger.value) * (1 - Math.exp(-dt * 4));
   if (playing) hud.show(sim.phase === 'play');
@@ -501,5 +505,6 @@ function loop(now: number) {
 }
 
 toTitle();
+score.prepare('theme', TUNES[Math.min(save.story, TUNES.length - 1)][0]);
 if (import.meta.env.DEV) Object.assign(window, { __dune: { director, startChapter, score, sound, grades, world, cat, bloom, composer, dust, get save() { return save; }, get sim() { return sim; }, get screen() { return screen; }, frame, cam, renderer, view: (y: number, p: number, z: number) => { yaw = y; pitch = p; zoom = z; looked = 99; } } });
 requestAnimationFrame(loop);
