@@ -7,6 +7,14 @@ import { BOX, createBox, stepBox } from './rules';
 import { Space } from './space';
 import { box, lamp, lightShaft, mesh, metal } from './props';
 
+/** 대모의 두건 */
+export function hoodMesh() {
+  const cloth = new THREE.MeshStandardMaterial({ color: 0x2c2526, roughness: 0.9, side: THREE.DoubleSide });
+  const hood = mesh(new THREE.LatheGeometry([[0.02, 0.66], [0.2, 0.62], [0.33, 0.46], [0.36, 0.24], [0.34, 0.0], [0.44, -0.3], [0.62, -0.62], [0.78, -0.86]].map(([x, y]) => new THREE.Vector2(x, y)), 48, 0.72, Math.PI * 2 - 1.44), cloth);
+  { const p = hood.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + 0.055 * Math.sin(Math.atan2(x, z) * 13) * clamp(0.5 - y, 0.1, 1); p.setXYZ(i, x * k, y, z * k); } hood.geometry.computeVertexNormals(); }
+  return hood;
+}
+
 export class BoxChapter implements Chapter {
   private room = new THREE.Scene(); scene = this.room; cause = ''; private space: Space;
   private sim = createBox(); private rig: Rig; private elder = actor(SIAMESE); private ember: THREE.PointLight; private inside: THREE.MeshStandardMaterial; private needle = new THREE.Group(); private bt = 0;
@@ -28,10 +36,7 @@ export class BoxChapter implements Chapter {
     // 대모의 높은 의자
     sc.add(mesh([box(1.7, 0.95, 1.5, 0, 0.47, 3.6, 0.04), box(1.9, 4.4, 0.3, 0, 2.2, 4.45, 0.04), box(0.24, 1.7, 1.5, -0.95, 0.85, 3.6, 0.04), box(0.24, 1.7, 1.5, 0.95, 0.85, 3.6, 0.04)], dark));
     const e = this.elder.root; e.scale.setScalar(1.55); e.position.set(0, 0.95, 3.35); e.rotation.y = Math.PI; sc.add(e);
-    const cloth = new THREE.MeshStandardMaterial({ color: 0x2c2526, roughness: 0.9, side: THREE.DoubleSide });
-    const hood = mesh(new THREE.LatheGeometry([[0.02, 0.66], [0.2, 0.62], [0.33, 0.46], [0.36, 0.24], [0.34, 0.0], [0.44, -0.3], [0.62, -0.62], [0.78, -0.86]].map(([x, y]) => new THREE.Vector2(x, y)), 48, 0.72, Math.PI * 2 - 1.44), cloth);
-    { const p = hood.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + 0.055 * Math.sin(Math.atan2(x, z) * 13) * clamp(0.5 - y, 0.1, 1); p.setXYZ(i, x * k, y, z * k); } hood.geometry.computeVertexNormals(); }
-    hood.scale.set(1.35, 1.42, 1.5); hood.position.set(0, 1.62, 2.86); hood.rotation.y = Math.PI; sc.add(hood);
+    const hood = hoodMesh(); hood.scale.set(1.35, 1.42, 1.5); hood.position.set(0, 1.62, 2.86); hood.rotation.y = Math.PI; sc.add(hood);
     const veil = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 0.78, 30, 1, true, -0.75, 1.5), new THREE.MeshStandardMaterial({ color: 0x08080a, roughness: 0.9, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false }));
     veil.visible = false; veil.position.set(0, 1.86, 2.78); veil.rotation.y = Math.PI; sc.add(veil);
 

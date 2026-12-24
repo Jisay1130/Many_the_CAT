@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CHAPTER_TEXT, type Line } from '../src/story/script';
-import { ARENA, BOX, CAVE, FLIGHT, RIDE, createBox, createDuel, createFlight, createRide, rng, stepBox, stepDuel, stepFlight, stepRide, type DuelRules, type FlightInput } from '../src/story/rules';
+import { CHAPTER_TEXT, DREAM_LIES, DREAM_TRUE, chapterOf, type Line } from '../src/story/script';
+import { ARENA, BOX, CAVE, DREAM, FLIGHT, RIDE, SEEK, createBox, createDream, createDuel, createFlight, createRide, createSeek, rng, stepBox, stepDream, stepDuel, stepFlight, stepRide, stepSeek, type DuelRules, type FlightInput } from '../src/story/rules';
 
 const DT = 1 / 60;
 
@@ -18,6 +18,35 @@ describe('고통의 상자', () => {
   it('아무것도 안 하거나 계속 누르면 진다', () => {
     expect(play(() => false).result).toBe('lost');
     expect(play(() => true).result).toBe('lost');
+  });
+});
+
+describe('사냥하는 빛', () => {
+  /** wait: 눈이 돌아오는 소리를 듣고 멈추기까지 걸리는 시간 */
+  const sneak = (seed: number, wait: number, voice = true, grab = (p: number) => p > SEEK.lo + 0.05 && p < SEEK.hi - 0.05) => {
+    const s = createSeek(seed);
+    for (let i = 0; i < 60 * 120 && !s.result; i++) stepSeek(s, { go: s.eye === 'away' || (s.eye === 'turn' && s.et < wait), voice: voice && s.phase === 'friend' && s.t > 2, grab: s.phase === 'catch' && grab(s.p) }, DT);
+    return s;
+  };
+  const wins = (wait: number) => Array.from({ length: 40 }, (_, i) => sneak(i + 1, wait).result === 'won').filter(Boolean).length / 40;
+  it('소리가 나고 0.45초 안에 멈추면 이긴다', () => expect(wins(0.45)).toBe(1));
+  it('눈이 보는데도 계속 걸으면 진다', () => { const s = createSeek(3); for (let i = 0; i < 60 * 60 && !s.result; i++) stepSeek(s, { go: true, voice: false, grab: false }, DT); expect(s).toMatchObject({ result: 'lost', cause: '' }); });
+  it('우유를 멈추지 않거나 아무 때나 휘두르면 진다', () => { expect(sneak(1, 0.3, false)).toMatchObject({ result: 'lost', cause: 'milk' }); expect(sneak(1, 0.3, true, (p) => p < 0.2)).toMatchObject({ result: 'lost', cause: 'milk' }); });
+  it('다가가는 데 1분이 넘지 않는다', () => { for (let i = 1; i < 30; i++) { const s = createSeek(i); let t = 0; for (; t < 90 && s.phase === 'stalk'; t += DT) stepSeek(s, { go: s.eye === 'away', voice: false, grab: false }, DT); expect(t).toBeLessThan(60); } });
+});
+
+describe('깊은 물', () => {
+  const sleep = (seed: number, choose: (right: -1 | 0 | 1, n: number) => -1 | 0 | 1 | null) => { const s = createDream(seed); let n = 0; for (let i = 0; i < 60 * 200 && !s.result; i++) { const ask = s.phase === 'ask' && s.t > 3; if (ask) n++; stepDream(s, ask ? choose(s.right, n) : null, DT); } return s; };
+  it('진짜를 다섯 번 고르면 깨어난다', () => { const s = sleep(4, (r) => r); expect(s).toMatchObject({ result: 'won', miss: 0, round: DREAM_TRUE.length }); });
+  it('두 번까지는 틀려도 된다', () => { expect(sleep(4, (r, n) => (n < 3 ? (r === 0 ? 1 : 0) : r)).result).toBe('won'); expect(sleep(4, (r) => (r === 0 ? 1 : 0))).toMatchObject({ result: 'lost', miss: DREAM.misses }); });
+  it('고르지 않으면 진다', () => expect(sleep(4, () => null).result).toBe('lost'));
+  it('진짜의 자리는 고르게 섞이고, 한 번에 나온 말은 서로 다르다', () => {
+    const at = [0, 0, 0]; for (let i = 1; i < 300; i++) { const s = createDream(i), l = s.lies.filter((q) => q >= 0); at[s.right + 1]++; expect(s.lies[s.right + 1]).toBe(-1); expect(new Set(l).size).toBe(2); for (const q of l) expect(DREAM_LIES[q]).toBeTruthy(); } for (const n of at) expect(n).toBeGreaterThan(70);
+  });
+  it('세 갈래의 말을 읽을 시간이 있고, 진짜 우유의 말은 앞 장에서 온다', () => {
+    const long = DREAM_LIES.map((q) => q.length).sort((a, b) => b - a), before = JSON.stringify(CHAPTER_TEXT.slice(0, chapterOf('deep')));
+    DREAM_TRUE.forEach((q, i) => { expect((q.length + long[0] + long[1]) / (DREAM.time[i] - 2)).toBeLessThan(5.5); if (i < 4) expect(before.includes(q.split(/[,?] /).pop()!.replace('.', '')), q).toBe(true); });
+    expect(DREAM.time.length).toBe(DREAM_TRUE.length); expect(DREAM.lies).toBe(DREAM_LIES.length);
   });
 });
 
@@ -87,18 +116,20 @@ describe('벌레 타기', () => {
 
 describe('대본', () => {
   const source = import.meta.glob<string>('../src/story/*.ts', { query: '?raw', import: 'default', eager: true });
-  const files = [['box'], ['flight'], ['escape'], ['duel'], ['ride'], ['duel', 'ending']], code = (i: number) => files[i].map((f) => source[`../src/story/${f}.ts`]).join('\n');
-  it('여섯 장 모두 도입, 이어 주는 글, 졌을 때의 도움말이 있다', () => { for (const c of CHAPTER_TEXT) { expect(c.intro.length).toBeGreaterThan(3); expect(c.hook).not.toBe(''); expect(Object.keys(c.lost).length).toBeGreaterThan(0); } });
+  const FILES = { box: ['box', 'space'], seek: ['seek'], flight: ['flight'], desert: ['escape', 'villain'], cave: ['duel', 'villain'], deep: ['deep'], ride: ['ride'], arena: ['duel', 'ending'] }, code = (i: number) => FILES[CHAPTER_TEXT[i].id].map((f) => source[`../src/story/${f}.ts`]).join('\n');
+  it('여덟 장 모두 도입, 이어 주는 글, 졌을 때의 도움말이 있다', () => { for (const c of CHAPTER_TEXT) { expect(c.intro.length).toBeGreaterThan(3); expect(c.hook).not.toBe(''); expect(Object.keys(c.lost).length).toBeGreaterThan(0); } });
   it('대본의 컷은 모두 카메라 코드에 있다', () => CHAPTER_TEXT.forEach((c, i) => { for (const l of [...c.intro, ...c.outro]) expect(code(i).includes(`'${l.shot!.replace(/\d$/, '')}`), `${i + 1}장 ${l.shot}`).toBe(true); }));
   it('플레이 도중의 말은 규칙의 순간과 짝이 맞는다', () => {
-    const keys = (i: number) => Object.keys(CHAPTER_TEXT[i].talk);
-    expect(keys(0)).toEqual(Array.from({ length: BOX.breaths - 1 }, (_, i) => String(i + 1)));
-    expect(keys(1)).toEqual(expect.arrayContaining([...createFlight().crew.keys()].map(String).concat('sign', 'close', 'full')));
-    for (const [i, r] of [[3, CAVE], [5, ARENA]] as const) expect(keys(i)).toEqual(expect.arrayContaining(Array.from({ length: r.foeHp - 1 }, (_, k) => `hit${k + 1}`)));
+    const keys = (id: Parameters<typeof chapterOf>[0]) => Object.keys(CHAPTER_TEXT[chapterOf(id)].talk);
+    expect(keys('box')).toEqual(Array.from({ length: BOX.breaths - 1 }, (_, i) => String(i + 1)));
+    expect(keys('seek')).toEqual(expect.arrayContaining(['seen', 'half', 'milk', 'stay'])); expect(keys('deep')).toEqual(expect.arrayContaining([...DREAM.time.slice(1).map((_, i) => `ok${i + 1}`), 'wrong']));
+    expect(keys('flight')).toEqual(expect.arrayContaining([...createFlight().crew.keys()].map(String).concat('sign', 'close', 'full')));
+    for (const [id, r] of [['cave', CAVE], ['arena', ARENA]] as const) expect(keys(id)).toEqual(expect.arrayContaining(Array.from({ length: r.foeHp - 1 }, (_, k) => `hit${k + 1}`)));
   });
   it('읽을 시간이 충분하다 (1초에 12자 이하)', () => { for (const c of CHAPTER_TEXT) for (const l of [...c.intro, ...c.outro, ...Object.values(c.talk).flat()] as Line[]) expect(l.text.length / l.sec, l.text).toBeLessThanOrEqual(12); });
   it('앞에서 깔아 둔 말이 뒤에서 돌아온다', () => {
-    const all = (i: number) => JSON.stringify(CHAPTER_TEXT[i]);
-    for (const [word, chapters] of [['열쇠', [0, 2]], ['급할수록 천천히', [2, 3, 5]], ['식빵', [1, 2, 5]], ['빨간 목도리', [2, 5]], ['목도리', [3]], ['꼬마', [1, 2, 3]], ['강아지', [1, 2, 3]], ['줄', [1]], ['파란 눈', [2]], ['숨', [0, 1, 3, 4, 5]], ['데리러 간다', [2, 5]], ['하나뿐이라는 강아지', [1]], ['강아지는 하나가 아니었다', [3]], ['호빵', [3, 5]], ['내 옆이 제일 따뜻해', [3, 5]]] as const) for (const i of chapters) expect(all(i).includes(word), `${word} ${i + 1}장`).toBe(true);
+    const all = (n: number) => JSON.stringify(CHAPTER_TEXT[n - 1]);
+    for (const [word, chapters] of [['열쇠', [1, 2, 4]], ['급할수록 천천히', [4, 5, 8]], ['식빵', [3, 4, 8]], ['빨간 목도리', [4, 8]], ['목도리', [5]], ['꼬마', [3, 4, 5]], ['강아지', [2, 4, 5]], ['줄', [3]], ['파란 눈', [4]], ['숨', [1, 2, 3, 5, 6, 7, 8]], ['데리러 간다', [4, 8]], ['데리러 온다', [6]],
+      ['하나뿐이라는 강아지', [2]], ['강아지는 하나가 아니었다', [5]], ['호빵', [5, 6, 8]], ['내 옆이 제일 따뜻해', [5, 8]], ['목소리', [2, 5, 8]], ['기다려', [2]], ['문은 내가 지킬게', [2]], ['문은 누가 지키고', [4]], ['캣닢 한 송이', [4, 8]], ['쉿', [5, 8]], ['네가 그 고양이냐', [1, 6]], ['엎드릴 거', [8]], ['내 시험', [8]]] as const) for (const n of chapters) expect(all(n).includes(word), `${word} ${n}장`).toBe(true);
   });
 });

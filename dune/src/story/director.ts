@@ -1,24 +1,26 @@
 // 이야기 진행: 제목 → 도입 → 플레이 → 결말 → 다음 장. 자막과 계기판도 여기서 그린다.
 import * as THREE from 'three';
 import type { Mood as Piece } from '../music/cues';
-import { CHAPTER_TEXT, type Line } from './script';
+import { CHAPTER_TEXT, DESERT, type ChapterText, type Line } from './script';
 import { IDLE, type Chapter, type Phase, type Readout, type Stage, type StoryInput } from './stage';
 import { BoxChapter } from './box';
+import { SeekChapter } from './seek';
+import { DeepChapter } from './deep';
 import { FlightChapter } from './flight';
 import { DuelChapter } from './duel';
 import { RideChapter } from './ride';
 import { EscapeChapter } from './escape';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const MAKE: ((s: Stage) => Chapter)[] = [
-  (s) => new BoxChapter(s), (s) => new FlightChapter(s), (s) => new EscapeChapter(s),
-  (s) => new DuelChapter(s, false), (s) => new RideChapter(s), (s) => new DuelChapter(s, true),
-];
+type Id = ChapterText['id'];
+const MAKE: Record<Id, (s: Stage) => Chapter> = {
+  box: (s) => new BoxChapter(s), seek: (s) => new SeekChapter(s), flight: (s) => new FlightChapter(s), desert: (s) => new EscapeChapter(s),
+  cave: (s) => new DuelChapter(s, false), deep: (s) => new DeepChapter(s), ride: (s) => new RideChapter(s), arena: (s) => new DuelChapter(s, true),
+};
 /** 장마다 쓰는 곡. 제목이 떠 있는 동안 미리 굽는다 */
-export const TUNES: Piece[][] = [['hush'], ['desert', 'flight'], ['siege', 'desert'], ['duel', 'desert'], ['desert', 'ride'], ['arena', 'theme', 'lullaby']];
+const SCORES: Record<Id, Piece[]> = { box: ['hush'], seek: ['arrival', 'desert', 'hush'], flight: ['arrival', 'flight', 'desert'], desert: ['legend', 'siege', 'desert'], cave: ['duel', 'desert'], deep: ['desert', 'dream', 'crown'], ride: ['summon', 'ride', 'crown'], arena: ['arena', 'theme', 'lullaby'] };
+export const TUNES: Piece[][] = CHAPTER_TEXT.map((c) => SCORES[c.id]);
 const CARD = 3.1;
-/** 도입만 여기서 보여 주고, 본편은 탐험 화면에서 하는 장 */
-const DESERT = 2;
 
 export class Director {
   chapter: Chapter | null = null; index = -1; phase: Phase = 'intro';
@@ -56,7 +58,7 @@ export class Director {
     const fade = this.stage.grade.uFade;
     if (this.card > 0) {
       const before = this.card; this.card -= this.chapter ? dt : 0.001;
-      if (!this.chapter && before < CARD - 0.0015) { this.chapter = MAKE[this.index](this.stage); }
+      if (!this.chapter && before < CARD - 0.0015) { this.chapter = MAKE[CHAPTER_TEXT[this.index].id](this.stage); }
       if (this.card <= 0.7) $('card').classList.remove('on');
       if (!this.chapter) return;
       fade.value = Math.min(1, Math.max(0, this.card / 0.7));
@@ -104,7 +106,7 @@ export class Director {
       const v = this.v.copy(q.at).project(cam), behind = v.z > 1, x = behind ? -v.x : v.x, y = behind ? -1 : v.y, out = behind || Math.abs(x) > 0.92 || Math.abs(y) > 0.7;
       const cx = behind ? Math.sign(x || 1) * 0.92 : Math.max(-0.92, Math.min(0.92, x)), cy = Math.max(-0.6, Math.min(0.7, behind ? 0 : y));
       e.style.left = `${(cx + 1) * 50}%`; e.style.top = `${(1 - cy) * 50}%`; e.classList.toggle('hot', !!q.hot); e.classList.toggle('out', out);
-      e.textContent = `${q.label} ${Math.round(q.at.distanceTo(cam.position))}m`;
+      e.classList.toggle('say', !!q.say); e.textContent = q.say ? q.label : `${q.label} ${Math.round(q.at.distanceTo(cam.position))}m`;
     });
   }
 }

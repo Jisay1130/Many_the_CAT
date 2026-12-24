@@ -1,12 +1,14 @@
-// 4장 동굴의 방어막 결투와 6장 흑백 투기장. 규칙은 같고 무대와 상대가 다르다.
+// 5장 동굴의 방어막 결투와 8장 흑백 투기장. 규칙은 같고 무대와 상대가 다르다.
 import * as THREE from 'three';
-import { HOPPANG, KID, MILK, JJABDAM, SPHYNX, TABBY, actor, setFurRim, type Cat } from '../cat';
+import { HOPPANG, KID, MILK, JJABDAM, SIAMESE, SPHYNX, TABBY, actor, setFurRim, type Cat } from '../cat';
+import { hoodMesh } from './box';
 import { Mirror, SleepingDesert } from './ending';
+import { Cliff } from './villain';
 import { createSand, rockGeo, sharedNoise } from '../world';
-import { clamp, lerp, noise2 } from '../terrain';
+import { clamp, lerp, noise2, smoothstep } from '../terrain';
 import { Rig, V, freeScene, type Chapter, type Phase, type Readout, type Stage, type StoryInput } from './stage';
 import { ARENA, CAVE, createDuel, stepDuel, type Side } from './rules';
-import { Crowd, Shield, box, cucumberGeometry, figureGeometry, lightShaft, mesh } from './props';
+import { Crowd, Shield, box, cageMesh, cucumberGeometry, figureGeometry, lightShaft, mesh } from './props';
 
 const GAP = 1.55;
 export class DuelChapter implements Chapter {
@@ -15,6 +17,7 @@ export class DuelChapter implements Chapter {
   private sim; private rig: Rig; private foe: Cat; private pivot = new THREE.Group(); private crowd: Crowd; private mine = new Shield(); private theirs = new Shield();
   private slide = 0; private lunge = 0; private cheer = 0; private hurt = 0; private spin = 0; private slow = 0; private ink = { uT: { value: 0 }, uB: { value: Array.from({ length: 5 }, () => new THREE.Vector4(0, 1, 0, -1)) }, uMono: { value: 1 } };
   private nextInk = 0; private tick = 0; private light!: THREE.DirectionalLight | THREE.SpotLight;
+  private cliff: Cliff | null = null; private out = false; private spots: THREE.Mesh[] = []; private elder = actor(SIAMESE); private hood: THREE.Mesh | null = null;
   get result() { return this.sim.result; }
 
   constructor(private s: Stage, private arena: boolean) {
@@ -30,7 +33,7 @@ export class DuelChapter implements Chapter {
     this.cast();
     if (!arena) { c.root.add(this.mine.mesh); this.foe.root.add(this.theirs.mesh); }
     sc.add(s.dust.points); s.dust.ground = () => 0; s.dust.clear();
-    s.score.play(arena ? 'arena' : 'duel');
+    s.score.play(arena ? 'arena' : 'desert');
   }
 
   /** 지켜보는 친구들. 굴에서는 둘레에 앉아 있고, 투기장에는 우유가 갇혀 있다 */
@@ -39,10 +42,14 @@ export class DuelChapter implements Chapter {
     this.pals.forEach((q, i) => { q.setSuit(true, 0); q.setScarf(false); q.root.scale.setScalar(i ? 1.3 : 1.1); q.root.visible = !this.arena; const a = -1.08 - i * 0.24; q.root.position.set(-Math.sin(a) * 4.75, 0, -Math.cos(a) * 4.75); q.root.rotation.set(0, a, 0); sc.add(q.root); });
     // 굴의 난로 호빵이. 옆으로 조금 더 동그랗다
     { const h = this.hop; h.setSuit(false); h.setScarf(false); h.root.visible = !this.arena; h.root.scale.set(1.62, 1.5, 1.55); h.wag = 0.3; const a = -1.66; h.root.position.set(-Math.sin(a) * 4.6, 0, -Math.cos(a) * 4.6); h.root.rotation.set(0, a, 0); sc.add(h.root); }
-    if (!this.arena) return;
+    if (!this.arena) { // 침과 앞발 도장
+      const wet = new THREE.MeshStandardMaterial({ color: 0x3a2114, roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.9, polygonOffset: true, polygonOffsetFactor: -2 }), blot = (r: number, x: number, z: number) => new THREE.CircleGeometry(r, 20).rotateX(-Math.PI / 2).translate(x, 0, z);
+      this.spots = [mesh([blot(0.11, 0, 0), blot(0.045, 0.15, 0.05), blot(0.03, -0.12, 0.1)], wet, false), mesh([blot(0.052, 0, 0), ...[-0.06, -0.022, 0.022, 0.06].map((x, i) => blot(0.02, x, 0.07 - (i % 3 ? 0 : 0.018)))], wet, false)]; for (const m of this.spots) { m.visible = false; m.position.y = 0.012; this.pivot.add(m); } return;
+    }
+    { const e = this.elder, f = (this.hood = hoodMesh()); e.setSuit(false); e.setScarf(false); e.root.scale.setScalar(1.55); e.root.visible = f.visible = false; f.scale.set(1.35, 1.42, 1.5); sc.add(e.root, f); }
     const h = this.milk, c = this.chief; h.setSuit(false); h.setScarf(false); h.root.visible = true; h.wag = 0.2; h.root.scale.setScalar(1.5);
     this.cage.position.set(-6.2, 0, 2.6); this.cage.rotation.y = 2.09; h.root.position.copy(this.cage.position); h.root.rotation.set(0, this.cage.rotation.y, 0);
-    this.cage.add(mesh([...Array.from({ length: 16 }, (_, i) => { const a = ((i + 0.5) / 16) * Math.PI * 2; return new THREE.CylinderGeometry(0.035, 0.035, 2.7, 8).translate(Math.sin(a) * 1.35, 1.35, Math.cos(a) * 1.35); }), ...[0.06, 2.7].map((y) => new THREE.TorusGeometry(1.35, 0.075, 8, 48).rotateX(Math.PI / 2).translate(0, y, 0))], new THREE.MeshStandardMaterial({ color: 0x1b1b1e, roughness: 0.4, metalness: 0.6 })));
+    this.cage.add(cageMesh());
     c.setSuit(true, 1); c.setScarf(false); c.root.visible = false; c.root.scale.setScalar(1.38); sc.add(this.cage, h.root, c.root, this.foe.tail);
     this.mirror = new Mirror(); this.mirror.group.position.set(3.5, 0, -3); sc.add(this.mirror.group);
     this.night = new SleepingDesert(this.s); this.s.dust.ground = () => 0; this.s.dust.uniforms.uTint.value.setRGB(1, 1, 1);
@@ -107,10 +114,13 @@ export class DuelChapter implements Chapter {
   }
 
   update(dt: number, t: number, i: StoryInput, phase: Phase, _pt: number, shot: string, st: number): Readout {
+    if (!this.arena && phase === 'intro' && (shot === 'cliff' || shot === 'hide')) { this.cliff ??= new Cliff(this.s); this.out = true; this.mine.mesh.visible = this.theirs.mesh.visible = false; this.scene = this.cliff.scene; this.rig.shot(shot); this.s.score.play('desert'); this.cliff.update(dt, t, shot, st, this.rig); return {}; }
+    if (this.out) this.comeIn();
     if (phase === 'outro' && (shot === 'warm' || shot === 'night' || shot === 'bread')) return this.sleep(dt, t, shot, st);
     const { cat, dust, sound, grade } = this.s, d = this.sim, R = d.r, foe = this.foe;
     const wasSlow = this.slow; this.slow = Math.max(0, this.slow - dt); const sdt = wasSlow > 0 ? dt * 0.35 : dt;
     if (phase === 'play') {
+      if (!this.arena) this.s.score.play('duel');
       stepDuel(d, { dodge: i.side, hold: i.hold, voice: i.voice }, sdt);
       for (const e of d.events.splice(0)) {
         if (e === 'wind') sound.hit('bandpass', 500, 1, 0.12, 0.1, 0.25);
@@ -147,7 +157,7 @@ export class DuelChapter implements Chapter {
     foe.update({ mode: d.foe === 'open' && !down ? (d.stunned ? 'idle' : 'sneak') : high && winding > 0.2 ? 'loaf' : 'idle', speed: d.foe === 'circle' && phase === 'play' ? 0.8 : 0, flop: down, time: t * (d.stunned ? 0.1 : 1), dt: sdt, lookAt: cat.headWorld(V(0, 0, 0)), sleepy: d.stunned });
     if (phase === 'intro' && shot === 'foe' && st < 0.05) foe.meow();
     if (!this.arena && phase === 'outro') this.s.score.play('desert');
-    if (this.arena && phase === 'outro') this.finale(dt, t, shot, st); else cat.updateScarf(dt, t);
+    if (this.arena && phase === 'outro') this.finale(dt, t, shot, st); else { if (phase === 'outro' && shot === 'spit') this.spit(dt, st); cat.updateScarf(dt, t); }
     this.watch(dt, t, phase, shot, st);
     this.mine.update(dt, t, phase === 'play'); this.theirs.update(dt, t, phase === 'play');
     // 관중
@@ -191,6 +201,7 @@ export class DuelChapter implements Chapter {
       if (shot === 'wide') return cut(V(-6.2 + st * 0.3, 2.9, -5.2 + st * 0.3), V(0, 0.8, 0), 42);
       if (shot === 'hop') return cut(V(1.75 + st * 0.03, 1.05, 1.0), V(4.55, 0.78, 0.36), 42);
       if (shot === 'pals') return cut(V(1.35, 1.15, -0.55), V(4.3, 0.86, -1.95), 34);
+      if (shot === 'spit') return st > 5.4 && st < 9.4 ? cut(V(1.9, 0.95, 0.75), V(4.4, 0.8, -0.5), 46) : cut(w(3.1 - st * 0.03, 0.85, -0.1), w(-0.1, 0.5, 0), 42);
       return cut(w(2.5, 1.15, -1.6), w(0, 0.45, GAP), 34);
     }
     if (shot === 'wide') return cut(V(3.4 - st * 0.12, 0.7 + st * 0.05, -8.6 + st * 0.25), V(-1.6, 5.2, 7), 58);
@@ -198,6 +209,10 @@ export class DuelChapter implements Chapter {
     if (shot === 'down') return cut(w(2.5, 0.85, -3.0), w(0, 0.6, 0.35), 38);
     if (shot === 'gift') { const k = clamp((st - 3.6) / 5, 0, 1); return cut(V(2.35 + k * 0.5, 1.1 + k * 0.15, -1.5 - k * 0.5), V(-0.15, 0.66 + k * 0.2, 0.42), 38 + k * 6); }
     if (shot === 'pals') return cut(V(1.5, 1.15, 0.9), V(-0.85, 1.0 + st * 0.03, 4.6), 48);
+    if (shot === 'elder') return cut(V(0.2, 1.0, 1.0 - st * 0.02), V(1.42, 1.12, 4.3), 34);
+    if (shot === 'kneel') return cut(V(-0.5, 0.95, 0.7), V(1.35, 0.95 - smoothstep(1, 2.6, st) * 0.18, 4.3), 34);
+    if (shot === 'hush') return cut(V(-0.42, 0.98, 0.72 - st * 0.03), V(0.03, 0.9, -0.75), 28);
+    if (shot === 'doze') return cut(V(-1.7, 0.95, -0.95), V(0.12, 0.62, 1.2), 36);
     if (shot === 'answer') return cut(V(-0.75, 1.02, 1.2 - st * 0.03), V(0.05, 0.92, -0.75), 31);
   }
 
@@ -208,6 +223,17 @@ export class DuelChapter implements Chapter {
     if (!this.arena) { const h = this.hop; if (shot === 'hop' && st >= 1.8 && st - dt < 1.8) this.s.sound.bark(0, 1); h.root.visible = phase !== 'play' || h.root.position.distanceTo(cam) > 2.2; if (h.root.visible) h.update({ mode: 'loaf', speed: 0, time: t + 7, dt, lookAt: shot === 'hop' && st < 1.8 ? V(3.4, 0.3, 1.4) : me }); return; }
     this.milk.update({ mode: 'idle', speed: 0, time: t + 5, dt, lookAt: me }); if (this.chief.root.visible) this.chief.update({ mode: 'idle', speed: 0, time: t + 2, dt, lookAt: me });
     if (shot === 'cage' && this.barked !== phase) { this.barked = phase; this.s.sound.bark(0, 1); }
+  }
+  /** 절벽에서 굴로 돌아온다. 매니와 번개발, 먼지를 결투장에 다시 세운다 */
+  private comeIn() {
+    const c = this.s.cat; this.out = false; this.scene = this.room; this.s.sound.scene(0, 0); this.s.renderer.toneMappingExposure = 0.95; setFurRim(0.5); this.pivot.add(c.root, this.foe.root); this.room.add(c.tail, this.s.dust.points); this.s.dust.clear(); this.foe.setSuit(true, 1); c.root.rotation.set(0, 0, 0); this.s.score.play('duel');
+  }
+  /** 이 별에서 가장 큰 인사: 물을 내어 준다 */
+  private spit(dt: number, st: number) {
+    const c = this.s.cat, f = this.foe, a = this.spots, was = st - dt; f.reach = f.lean = f.arch = 0; f.root.position.set(0, 0, 1.2); f.root.rotation.set(0.22 * Math.sin(clamp((st - 0.9) / 0.7, 0, 1) * Math.PI), Math.PI, 0); c.root.position.set(0, 0, -1.2); c.root.rotation.set(0, 0, 0);
+    if (st >= 1.2 && was < 1.2) { f.meow(); this.s.sound.hit('bandpass', 2300, 2, 0.4, 0.004, 0.09); const p = f.headWorld(V(0, 0, 0)), q = this.pivot.localToWorld(V(0.02, 0, -0.1)); for (let k = 0; k < 9; k++) this.s.dust.emit({ x: p.x, y: p.y - 0.06, z: p.z, vx: (q.x - p.x) * 2.3 + (Math.random() - 0.5) * 0.3, vy: 0.5, vz: (q.z - p.z) * 2.3, size: 0.03, life: 0.5, alpha: 1, color: 0xd8ecff, glow: 1, g: -7 }); }
+    if (st >= 1.6 && was < 1.6) { a[0].visible = true; a[0].position.set(0.02, 0.012, -0.1); this.s.sound.tone(980, 0.16, 0.12); } if (st >= 3 && was < 3) { this.s.sound.hiss(); this.pals[1].meow(); }
+    if (st >= 9.6 && was < 9.6) c.lick(); c.reach = Math.sin(clamp((st - 11) / 1.6, 0, 1) * Math.PI) * 0.5; if (st >= 11.8 && was < 11.8) { a[1].visible = true; a[1].position.set(-0.2, 0.012, -0.42); this.s.sound.tone(740, 0.16, 0.14); }
   }
   private staged = ''; private barked = '';
   /** 투기장의 결말. 목도리를 건네면 색이 돌아온다 */
@@ -229,13 +255,19 @@ export class DuelChapter implements Chapter {
       this.milk.wag = 1; this.s.sound.bark(); this.cage.visible = false; foe.root.visible = foe.tail.visible = false; this.cheer = 1;
       [[this.chief, 0.1, 3.9], [this.pals[0], -1.25, 4.5], [this.pals[1], 1.15, 4.9], [this.milk, -2.6, 3.7]].forEach(([q, x, z]) => { const r = (q as Cat).root; r.visible = true; r.position.set(x as number, 0, z as number); r.rotation.set(0, Math.PI + (x as number) * 0.2, 0); });
     }
-    if (shot === 'pals' || shot === 'answer') this.crowd.group.position.y = Math.max(-16, this.crowd.group.position.y - dt * 3.2);
+    // 대모가 왕좌를 권한다. 매니의 대답은 '쉿' 한마디다
+    if (['elder', 'hush', 'doze', 'kneel', 'answer'].includes(shot)) {
+      const e = this.elder, f = this.hood!, down = shot === 'kneel' ? smoothstep(1, 2.6, st) : 0; e.root.visible = true; f.visible = true; for (const q of [this.chief, ...this.pals]) q.root.visible = shot !== 'elder' && shot !== 'kneel'; this.milk.root.visible = shot !== 'kneel' && shot !== 'elder';
+      e.root.position.set(1.45, 0, 4.4); e.root.rotation.set(0, Math.PI + 0.3, 0); f.position.set(1.33, 0.78 - down * 0.24, 3.98); f.rotation.set(down * -0.1, Math.PI + 0.3, 0); e.update({ mode: down > 0.1 ? 'loaf' : 'idle', speed: 0, time: t + 3, dt, lookAt: down > 0.3 ? V(0.6, 0, 1.8) : cat.headWorld(V(0, 0, 0)), sleepy: down > 0.9 });
+      foe.root.visible = foe.tail.visible = shot === 'doze'; if (first && shot === 'hush') { cat.meow(); this.s.sound.voice(); this.s.grade.uWarp.value = 1; this.rig.shake = 0.12; } if (shot !== 'elder') this.cheer = 0;
+    }
+    if (shot === 'pals' || shot === 'elder' || shot === 'hush' || shot === 'doze' || shot === 'answer') this.crowd.group.position.y = Math.max(-16, this.crowd.group.position.y - dt * 3.2);
   }
   private sleep(dt: number, t: number, shot: string, st: number): Readout {
     const c = this.s.cat, n = this.night!; this.s.score.play('lullaby'); this.scene = n.n.scene; this.s.grade.uMono.value = 0; setFurRim(1); this.s.cam.up.set(0, 1, 0); this.rig.shot(shot); this.foe.setScarf(true, true);
     n.update({ many: c, milk: this.milk, kid: this.pals[0], jjabdam: this.pals[1], tabby: this.chief, bald: this.foe, hop: this.hop }, dt, t, shot, st, this.rig); return {};
   }
-  dispose() { setFurRim(1); this.s.cam.up.set(0, 1, 0); this.mine.mesh.removeFromParent(); this.theirs.mesh.removeFromParent(); const c0 = this.s.cat; this.night?.dispose({ many: c0, milk: this.milk, kid: this.pals[0], jjabdam: this.pals[1], tabby: this.chief, bald: this.foe, hop: this.hop }); this.mirror?.dispose();
-    freeScene(this.room, [c0.root, c0.tail, this.foe.root, this.foe.tail, this.milk.root, this.chief.root, this.hop.root, ...this.pals.map((q) => q.root), this.s.dust.points]); this.foe.setScarf(false); const c = this.s.cat; c.reach = c.lean = c.arch = 0; this.s.grade.uMono.value = 0; this.s.grade.uWarp.value = 0; }
+  dispose() { setFurRim(1); this.s.cam.up.set(0, 1, 0); this.mine.mesh.removeFromParent(); this.theirs.mesh.removeFromParent(); const c0 = this.s.cat; this.night?.dispose({ many: c0, milk: this.milk, kid: this.pals[0], jjabdam: this.pals[1], tabby: this.chief, bald: this.foe, hop: this.hop }); this.mirror?.dispose(); this.cliff?.dispose();
+    freeScene(this.room, [this.elder.root, c0.root, c0.tail, this.foe.root, this.foe.tail, this.milk.root, this.chief.root, this.hop.root, ...this.pals.map((q) => q.root), this.s.dust.points]); this.foe.setScarf(false); const c = this.s.cat; c.reach = c.lean = c.arch = 0; this.s.grade.uMono.value = 0; this.s.grade.uWarp.value = 0; }
 }
 export type { Side };

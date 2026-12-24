@@ -18,10 +18,10 @@ import { Score, type Mood } from './score';
 import { Talk } from './story/talk';
 import { Crowd, Thumper, figureGeometry } from './story/props';
 import { Director, TUNES } from './story/director';
-import { CHAPTER_TEXT, VISIONS } from './story/script';
+import { CHAPTER_TEXT, DESERT, VISIONS } from './story/script';
 import type { StoryInput } from './story/stage';
 import { NO_INPUT, RULES, createSim, nearestPlant, rulesFor, step, storyRules, type GameEvent, type Input, type Sim } from './sim';
-import { buy, finishChapter, load, newSave, settle, store, type UpgradeId } from './save';
+import { CHAPTERS, buy, finishChapter, load, newSave, settle, store, type UpgradeId } from './save';
 import { SHELTER, START, clamp, heightAt, lerp, normalAt } from './terrain';
 
 type Screen = 'title' | 'play' | 'pause' | 'end' | 'story';
@@ -86,7 +86,7 @@ resize();
 const fill = new THREE.DirectionalLight(0xffdcc0, 0.75);
 world.scene.add(fill, fill.target);
 
-// 3장 끝에 가방을 둘러싸는 모래고양이들
+// 4장 끝에 가방을 둘러싸는 모래고양이들
 const watchers = new Crowd(Array.from({ length: 34 }, (_, i) => {
   const f = Math.atan2(-1, 1) + Math.PI + (i / 33 - 0.5) * 4.1, r = 6.6 + (i % 3) * 1.5, x = SHELTER.x + Math.sin(f) * r, z = SHELTER.z + Math.cos(f) * r;
   return { x, y: heightAt(x, z), z, face: f + Math.PI, s: 1.7 + Math.sin(i * 7) * 0.2 };
@@ -185,25 +185,25 @@ const director = new Director({ cam, cat, dust, renderer, sound, score, talk, gr
 });
 function toDesert(tune: Mood = 'none') { chapter = -1; talk.clear(); talk.show(true); watchers.group.visible = false; grade.uniforms.uNight.value = 0; dust.uniforms.uTint.value.setRGB(1, 1, 1); world.night(false); score.play(tune); score.tension(0); sound.scene(0, 0); sound.update(0, 0, false); thumper.group.visible = false; worm.group.visible = false; cat.setSuit(false); cat.setBlue(blueness()); cat.setScarf(save.up.suit > 0); hud.show(false); grades.uSpice.value = grades.uWarp.value = grades.uDanger.value = 0; }
 /** 이야기를 볼수록, 탐험을 거듭할수록 눈이 파래진다 */
-const blueness = () => clamp(Math.max(save.story / 6, (save.stage - 1) / 8), 0, 1);
+const blueness = () => clamp(Math.max(save.story / CHAPTERS, (save.stage - 1) / 8), 0, 1);
 function startChapter(i: number, again = false) {
   sound.start(); toDesert(); chapter = i; hud.hideMenu(); keys.clear(); pressed.clear();
-  if (i === 2 && again) { begin(); return; }
+  if (i === DESERT && again) { begin(); return; }
   screen = 'story'; director.open(i, again);
 }
 function chapterDone(i: number) {
   const gift = finishChapter(save, i), ok = store(save);
-  // 3장은 밤의 가방 앞에 머문 채로 결과를 보여 준다
-  if (i === 2) chapter = -1; else toDesert(i === CHAPTER_TEXT.length - 1 ? 'lullaby' : 'theme');
+  // 4장은 밤의 가방 앞에 머문 채로 결과를 보여 준다
+  if (i === DESERT) chapter = -1; else toDesert(i === CHAPTER_TEXT.length - 1 ? 'lullaby' : 'theme');
   screen = 'end';
   hud.chapterEnd(i, gift, ok, i + 1 < CHAPTER_TEXT.length ? () => startChapter(i + 1) : null, openStory);
 }
-function openStory() { toDesert(menuTune()); screen = 'title'; titleT = 5; hud.chapters(save.story, (i) => startChapter(i), toTitle); }
+function openStory() { toDesert(menuTune()); screen = 'title'; titleT = 5; hud.chapters(save, (i) => startChapter(i), toTitle); }
 function beginFree() { toDesert(); begin(); }
 
 function begin() {
   sound.start();
-  const story = chapter === 2; talk.open(chapter); talk.say('start');
+  const story = chapter === DESERT; talk.open(chapter); talk.say('start');
   sim = createSim((Math.random() * 1e9) | 0, story ? 1 : save.stage, save.up, story ? storyRules(save.up) : rulesFor(save.stage, save.up));
   world.night(story); grade.uniforms.uNight.value = story ? 1 : 0; cat.setSuit(story); cat.setScarf(!story && save.up.suit > 0); cat.setBlue(story ? 0.2 : blueness());
   score.play('desert'); vision = 0; thumper.group.visible = false; hud.goal(sim.rules.goal); renderer.toneMappingExposure = story ? 0.92 : 0.86; dust.uniforms.uTint.value.setRGB(...(story ? [0.3, 0.42, 0.66] : [1, 1, 1]) as [number, number, number]);
@@ -248,7 +248,7 @@ function handle(e: GameEvent) {
     case 'breach': sound.breach(); dust.burst(w.x, w.z); landed = false; shake = Math.max(shake, clamp(1.5 - Math.hypot(w.x - c.x, w.z - c.z) / 50, 0.15, 1.3)); break;
     case 'harvested': {
       sound.harvest(); cat.lick(); sound.whisper();
-      vision = 5; if (chapter === 2) talk.say(sim.catnip); else hud.whisper(VISIONS[(Math.random() * VISIONS.length) | 0]); once('vision', '캣닢 환각: 잠시 모래 속 벌레가 보입니다', 5);
+      vision = 5; if (chapter === DESERT) talk.say(sim.catnip); else hud.whisper(VISIONS[(Math.random() * VISIONS.length) | 0]); once('vision', '캣닢 환각: 잠시 모래 속 벌레가 보입니다', 5);
       const p = sim.plants.findIndex((q, i) => q.taken && world.plants[i].visible);
       if (p >= 0) {
         world.plants[p].visible = false;
@@ -407,7 +407,7 @@ function updateGame(dt: number) {
     if (!c.onRock) once('sand', '<kbd>Shift</kbd>로 우다다하면 빠르지만, 진동이 점선을 넘으면 벌레가 듣습니다');
     const near = nearestPlant(sim, 2.4);
     hud.prompt(near && c.mode !== 'harvest' ? '<kbd>E</kbd> 길게 눌러 캣닢 캐기' : near ? `캐는 중 ${Math.floor(near.progress * 100)}%` : '');
-    if (chapter === 2 && sim.time > 14) once('thumper', '<kbd>F</kbd>로 쿵쿵이를 꽂으면 벌레를 그쪽으로 부를 수 있습니다', 7);
+    if (chapter === DESERT && sim.time > 14) once('thumper', '<kbd>F</kbd>로 쿵쿵이를 꽂으면 벌레를 그쪽으로 부를 수 있습니다', 7);
     if (sim.water < 25) once('dry', '물이 부족합니다. 바위 위 물그릇을 찾으세요');
   } else hud.prompt('');
 
@@ -455,15 +455,15 @@ function updateGame(dt: number) {
   if (playing) hud.show(sim.phase === 'play');
   if (playing && sim.phase === 'play') hud.update(sim, yaw, near, dt);
 
-  // 3장의 끝: 가방 속 쪽지를 읽고, 모래고양이들에게 발견된다
-  if (chapter === 2 && playing) {
+  // 4장의 끝: 가방 속 쪽지를 읽고, 모래고양이들에게 발견된다
+  if (chapter === DESERT && playing) {
     talk.update(dt);
     if (sim.phase === 'won' && endT > 2) { if (!cat.wearing) cat.setScarf(true, true); talk.say('note'); }
     watchers.group.visible = sim.phase === 'won' && endT > 2.6 && talk.left <= 1; if (watchers.group.visible) watchers.update(time, 0.15);
   }
-  if (playing && sim.phase !== 'play' && !(chapter === 2 && talk.busy && sim.phase === 'won') && endT > (sim.phase === 'won' ? 4.4 : w.caught ? 3.3 : 2.2)) {
+  if (playing && sim.phase !== 'play' && !(chapter === DESERT && talk.busy && sim.phase === 'won') && endT > (sim.phase === 'won' ? 4.4 : w.caught ? 3.3 : 2.2)) {
     screen = 'end'; document.exitPointerLock?.(); hud.show(false);
-    if (chapter === 2) { if (sim.phase === 'won') chapterDone(2); else hud.end(sim, save, 0, true, openStory, () => startChapter(2, true), true); return; }
+    if (chapter === DESERT) { if (sim.phase === 'won') chapterDone(DESERT); else hud.end(sim, save, 0, true, openStory, () => startChapter(DESERT, true), true); return; }
     hud.end(sim, save, kept, stored, () => { toDesert(); openBag(); }, beginFree);
   }
 }

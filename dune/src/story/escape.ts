@@ -5,6 +5,7 @@ import { clamp, smoothstep } from '../terrain';
 import { flatDune } from './field';
 import { NightDesert } from './night';
 import { Crowd, Thopter, box, cucumberGeometry, lamp, mesh } from './props';
+import { Lair } from './villain';
 import { Rig, V, freeScene, type Chapter, type Phase, type Readout, type Stage, type StoryInput } from './stage';
 
 /** 궁전 안 통로가 놓인 자리. 바깥 풍경과 떨어뜨려 둔다 */
@@ -42,12 +43,14 @@ export class EscapeChapter implements Chapter {
     const h = this.milk; h.setSuit(true, 1); h.setScarf(false); h.root.visible = true; h.wag = 0; h.root.scale.setScalar(1.5); hall.add(h.root);
     const c = s.cat; c.setSuit(false); c.setScarf(false); c.setBlue(0); c.setVisible(true); c.root.scale.setScalar(1.3); c.root.rotation.set(0, 0, 0); c.root.position.set(0, 0, -5.5); hall.add(c.root);
     this.craft.group.visible = false; sc.add(this.craft.group); this.hall = hall;
-    s.score.play('siege');
+    this.lair = new Lair(s); s.score.play('legend');
   }
-  private hall: THREE.Group; private palace: THREE.Group;
+  private lair: Lair; private away = false; private hall: THREE.Group; private palace: THREE.Group;
 
   update(dt: number, t: number, _i: StoryInput, _p: Phase, _pt: number, shot: string, st: number): Readout {
     const { cat, dust, sound } = this.s, n = this.n, r = this.rig, y = this.gy, milk = this.milk; r.shot(shot);
+    if (shot === 'bath' || shot === 'smooth' || shot === 'rain') { this.away = true; this.scene = this.lair.scene; this.lair.update(dt, t, shot, st, r); return {}; }
+    if (this.away) { this.away = false; this.lair.leave(); this.scene = n.scene; n.enter(); this.s.score.play('siege'); }
     const first = shot !== this.at; this.at = shot;
     this.flash *= Math.exp(-dt * 5);
     if (shot === 'siege') {
@@ -85,5 +88,5 @@ export class EscapeChapter implements Chapter {
     this.flash = clamp(this.flash, 0, 1);
     return {};
   }
-  dispose() { this.milk.arch = 0; this.milk.root.scale.setScalar(1.5); this.s.sound.scene(0, 0); this.n.dispose(); freeScene(this.scene, [this.s.cat.root, this.milk.root, this.s.dust.points]); }
+  dispose() { this.milk.arch = 0; this.milk.root.scale.setScalar(1.5); this.s.sound.scene(0, 0); this.lair.dispose(); this.n.dispose(); freeScene(this.n.scene, [this.s.cat.root, this.milk.root, this.s.dust.points]); }
 }

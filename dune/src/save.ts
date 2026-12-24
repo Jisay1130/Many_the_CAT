@@ -3,7 +3,9 @@ export type UpgradeId = 'paws' | 'suit' | 'claws' | 'voice';
 export type Upgrades = Record<UpgradeId, number>;
 
 export const MAX_LEVEL = 3;
-export const CHAPTERS = 6;
+export const CHAPTERS = 8;
+/** 여섯 장이던 때의 기록을 지금의 번호로 옮긴다. 2장과 6장이 새로 끼어들었다 */
+const FROM_SIX = [0, 1, 3, 4, 5, 7, 8], ADDED = [1, 5];
 /** 이야기의 장을 처음 끝냈을 때 받는 캣닢 */
 export const CHAPTER_NIP = 3;
 export const COSTS = [3, 5, 8];
@@ -24,11 +26,13 @@ export interface Save {
   runs: number;
   /** 가장 빠른 성공 기록(초). 없으면 0 */
   best: number;
-  /** 끝까지 본 이야기 장 수 (0~6). 다음 장까지 열린다 */
+  /** 끝까지 본 이야기 장 수 (0~8). 다음 장까지 열린다 */
   story: number;
+  /** 이미 지나온 자리에 새로 생겨 아직 못 본 장 */
+  fresh: number[];
 }
 
-export const newSave = (): Save => ({ v: 1, nip: 0, up: { paws: 0, suit: 0, claws: 0, voice: 0 }, stage: 1, runs: 0, best: 0, story: 0 });
+export const newSave = (): Save => ({ v: 1, nip: 0, up: { paws: 0, suit: 0, claws: 0, voice: 0 }, stage: 1, runs: 0, best: 0, story: 0, fresh: [] });
 
 const int = (v: unknown, min: number, max: number) =>
   typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.floor(v))) : min;
@@ -40,7 +44,9 @@ export function parseSave(text: string | null): Save {
   try {
     const d = JSON.parse(text);
     if (d?.v !== 1) return s;
-    s.nip = int(d.nip, 0, 9999); s.stage = int(d.stage, 1, 999); s.runs = int(d.runs, 0, 99999); s.best = int(d.best, 0, 99999); s.story = int(d.story, 0, CHAPTERS);
+    s.nip = int(d.nip, 0, 9999); s.stage = int(d.stage, 1, 999); s.runs = int(d.runs, 0, 99999); s.best = int(d.best, 0, 99999);
+    // fresh가 없으면 여섯 장이던 때의 기록이다
+    if (Array.isArray(d.fresh)) { s.story = int(d.story, 0, CHAPTERS); s.fresh = ADDED.filter((k) => k < s.story && d.fresh.includes(k)); } else { s.story = FROM_SIX[int(d.story, 0, 6)]; s.fresh = ADDED.filter((k) => k < s.story); }
     for (const u of UPGRADES) s.up[u.id] = int(d.up?.[u.id], 0, MAX_LEVEL);
   } catch { /* 새 저장으로 시작 */ }
   return s;
@@ -65,8 +71,8 @@ export function settle(s: Save, won: boolean, catnip: number, time: number): num
 
 /** 장을 끝낸 것을 기록하고, 처음이면 캣닢을 준다. */
 export function finishChapter(s: Save, index: number): number {
-  if (index < s.story) return 0;
-  s.story = Math.min(CHAPTERS, index + 1); s.nip += CHAPTER_NIP;
+  const late = s.fresh.includes(index); if (index < s.story && !late) return 0;
+  s.fresh = s.fresh.filter((k) => k !== index); s.story = Math.max(s.story, Math.min(CHAPTERS, index + 1)); s.nip += CHAPTER_NIP;
   return CHAPTER_NIP;
 }
 

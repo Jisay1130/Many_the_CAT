@@ -13,7 +13,7 @@ export interface Stage { cam: THREE.PerspectiveCamera; cat: Cat; dust: Particles
 export interface StoryInput { ax: number; ay: number; space: boolean; tap: boolean; down: boolean; hold: boolean; voice: boolean; side: Side | null }
 export const IDLE: StoryInput = { ax: 0, ay: 0, space: false, tap: false, down: false, hold: false, voice: false, side: null };
 export type Phase = 'intro' | 'play' | 'outro';
-export interface Marker { at: THREE.Vector3; label: string; hot?: boolean }
+export interface Marker { at: THREE.Vector3; label: string; hot?: boolean; /** 거리 대신 말을 띄운다 */ say?: boolean }
 export interface Gauge { label: string; value: number; hot?: boolean; zone?: [number, number]; wide?: boolean }
 export interface Readout {
   goal?: string; cue?: string; hot?: boolean; marks?: Marker[]; gauges?: Gauge[];

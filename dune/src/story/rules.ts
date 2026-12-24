@@ -36,7 +36,45 @@ export function stepBox(s: BoxSim, hold: boolean, dt: number) {
   else if (s.breath >= BOX.breaths) { s.result = 'won'; s.events.push('won'); }
 }
 
-// ── 2장. 수확기 구조 비행 ──
+// ── 2장. 사냥하는 빛: 붉은 눈이 딴 데를 볼 때만 다가간다 ──
+export const SEEK = { far: 5.2, near: 1.15, walk: 0.74, warn: 0.62, away: [1.5, 2.8], stare: [1.1, 2.1], alarm: 125, calm: 9, voice: 5.5, hold: 14, sweep: 1.6, lo: 0.36, hi: 0.64, grabs: 3 } as const;
+export interface SeekInput { go: boolean; voice: boolean; grab: boolean }
+export interface SeekSim {
+  phase: 'stalk' | 'friend' | 'catch'; eye: 'away' | 'turn' | 'stare'; t: number; et: number; wait: number; /** 붉은 눈까지의 거리 */ d: number; v: number; alert: number;
+  /** 붙잡을 때 붉은 눈이 오가는 자리 0~1 */ p: number; tries: number; held: boolean; result: Result; cause: '' | 'milk'; rand: () => number;
+  events: ('turn' | 'stare' | 'away' | 'seen' | 'half' | 'milk' | 'stay' | 'slip' | 'won' | 'lost')[];
+}
+export const createSeek = (seed = 1): SeekSim => ({ phase: 'stalk', eye: 'away', t: 0, et: 0, wait: 2.6, d: SEEK.far, v: 0, alert: 0, p: 0, tries: 0, held: false, result: '', cause: '', rand: rng(seed), events: [] });
+
+export function stepSeek(s: SeekSim, i: SeekInput, dt: number) {
+  if (s.result) return;
+  const lose = (cause: SeekSim['cause']) => { s.result = 'lost'; s.cause = cause; s.events.push('lost'); }, pick = ([a, b]: readonly [number, number] | readonly number[]) => a + s.rand() * (b - a);
+  s.t += dt; s.et += dt;
+  const grab = i.grab && !s.held; s.held = i.grab;
+  s.v += ((i.go && s.phase === 'stalk' ? SEEK.walk : 0) - s.v) * Math.min(1, dt * 9);
+  if (s.phase === 'stalk') {
+    const half = (SEEK.far + SEEK.near) / 2, was = s.d; s.d = Math.max(SEEK.near, s.d - s.v * dt); if (was > half && s.d <= half) s.events.push('half');
+    if (s.et >= s.wait) {
+      s.et = 0; s.eye = s.eye === 'away' ? 'turn' : s.eye === 'turn' ? 'stare' : 'away'; s.wait = s.eye === 'turn' ? SEEK.warn : pick(SEEK[s.eye]); s.events.push(s.eye);
+    }
+    // 멈추는 데 걸리는 짧은 시간은 봐준다
+    const moving = s.v / SEEK.walk;
+    if (s.eye === 'stare' && s.et > 0.18 && moving > 0.1) { if (s.alert < 1) s.events.push('seen'); s.alert += SEEK.alarm * moving * dt; } else s.alert = Math.max(0, s.alert - SEEK.calm * dt);
+    if (s.alert >= 100) { lose(''); return; }
+    if (s.d <= SEEK.near) { s.phase = 'friend'; s.t = 0; s.events.push('milk'); }
+  } else if (s.phase === 'friend') {
+    if (i.voice) { s.phase = 'catch'; s.t = 0; s.events.push('stay'); } else if (s.t > SEEK.voice) lose('milk');
+  } else {
+    s.p = 0.5 - 0.5 * Math.cos(s.t * SEEK.sweep);
+    if (grab && s.t > 0.4) {
+      if (s.p >= SEEK.lo && s.p <= SEEK.hi) { s.result = 'won'; s.events.push('won'); return; }
+      s.tries++; s.events.push('slip'); if (s.tries >= SEEK.grabs) { lose('milk'); return; }
+    }
+    if (s.t > SEEK.hold) lose('milk');
+  }
+}
+
+// ── 3장. 수확기 구조 비행 ──
 export const FLIGHT = { spawn: 430, wormAt: 92, pickR: 10, pickAlt: 10, pickSpeed: 9, pickTime: 1.5, safe: 125, swallow: 52, speed: 34, climb: 15, turn: 1.25 };
 export interface FlightInput { fwd: number; turn: number; lift: number }
 export interface FlightSim {
@@ -84,7 +122,7 @@ export function stepFlight(s: FlightSim, i: FlightInput, dt: number) {
   }
 }
 
-// ── 4장과 6장. 결투 ──
+// ── 5장과 8장. 결투 ──
 export interface DuelRules {
   myHp: number; foeHp: number; shield: boolean; wind: number; idle: [number, number]; open: number;
   /** 앞발을 뻗는 속도와, 명중하는 구간 */
@@ -145,7 +183,33 @@ export function stepDuel(s: DuelSim, i: DuelInput, dt: number) {
   }
 }
 
-// ── 5장. 벌레 타기 ──
+// ── 6장. 깊은 물: 셋 가운데 진짜 우유를 찾는다 ──
+export const DREAM = { time: [13, 12, 11, 10, 9.5], ready: 0.7, walk: 3.4, fall: 2.6, misses: 3, lies: 10 };
+export interface DreamSim {
+  phase: 'ask' | 'walk' | 'fall'; t: number; round: number; miss: number; /** 진짜가 선 자리 */ right: Side; picked: Side | null; /** 왼쪽부터 거짓말의 번호. 진짜 자리는 -1 */ lies: number[];
+  result: Result; rand: () => number; deck: number[]; events: ('ask' | 'right' | 'wrong' | 'late' | 'won' | 'lost')[];
+}
+function deal(s: DreamSim) {
+  if (s.deck.length < 2) { s.deck = Array.from({ length: DREAM.lies }, (_, i) => i); for (let i = s.deck.length - 1; i > 0; i--) { const j = Math.floor(s.rand() * (i + 1)); [s.deck[i], s.deck[j]] = [s.deck[j], s.deck[i]]; } }
+  const at = Math.floor(s.rand() * 3); s.right = (at - 1) as Side; s.lies = [0, 1, 2].map((k) => (k === at ? -1 : s.deck.pop()!)); s.phase = 'ask'; s.t = 0; s.picked = null; s.events.push('ask');
+}
+export function createDream(seed = 1): DreamSim { const s: DreamSim = { phase: 'ask', t: 0, round: 0, miss: 0, right: 0, picked: null, lies: [], result: '', rand: rng(seed), deck: [], events: [] }; deal(s); return s; }
+export function stepDream(s: DreamSim, pick: Side | null, dt: number) {
+  if (s.result) return;
+  s.t += dt;
+  if (s.phase === 'ask') {
+    const late = s.t >= DREAM.time[s.round];
+    if (!late && (pick === null || s.t < DREAM.ready)) return;
+    s.picked = late ? null : pick; s.t = 0;
+    if (!late && pick === s.right) { s.phase = 'walk'; s.events.push('right'); return; }
+    s.miss++; s.phase = 'fall'; s.events.push(late ? 'late' : 'wrong');
+  } else if (s.phase === 'walk') {
+    if (s.t < DREAM.walk) return;
+    if (++s.round >= DREAM.time.length) { s.result = 'won'; s.events.push('won'); } else deal(s);
+  } else if (s.t >= DREAM.fall) { if (s.miss >= DREAM.misses) { s.result = 'lost'; s.events.push('lost'); } else deal(s); }
+}
+
+// ── 7장. 벌레 타기 ──
 export const RIDE = {
   wait: 9.5, window: 1.9, lo: 0.42, hi: 0.86, tries: 3, length: 1750, v0: 25, v1: 37, half: 46, lead: 34,
   hit: 34, gust: 40, warn: 1.7, blow: 1.5, regen: 1.3,
