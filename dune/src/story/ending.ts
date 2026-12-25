@@ -70,7 +70,7 @@ export class SleepingDesert {
     c.bald.updateScarf(dt, t); this.others.update(t * 0.35, 0);
     this.n.update(dt, t, V(0, y, 3)); this.s.sound.update(0, 0, true);
     if (Math.random() < dt * 10) this.s.dust.emit({ x: (Math.random() - 0.5) * 26, y: y + Math.random() * 3, z: (Math.random() - 0.5) * 20, vy: 0.2, vx: 0.1, size: 0.05, life: 4, alpha: 0.8, color: 0xffbe3a, glow: 1 });
-    if (warm) rig.aim(V(0.35 - st * 0.02, y + 1.12, 5.35 - st * 0.03), V(0.12, y + 0.8, 2.8), 40, dt, 99, t);
+    if (warm) rig.aim(V(0.35 - st * 0.02, y + 1.12, 5.35 - st * 0.03), V(0.14, y + 0.86, 2.8), 47, dt, 99, t);
     else if (shot === 'night') rig.aim(V(-7.4 + st * 0.12, y + 2.5 + st * 0.05, 14.5 - st * 0.2), V(0.9, y + 2.3, 0), 44, dt, 99, t);
     else { const u = smoothstep(6, 13, st); rig.aim(V(0.1 - u * 8, y + 0.95 + u * 3.2, 8.2 - st * 0.03 + u * 13), V(0.22 + u * 2, y + 0.62 + u * 1.6, 5 - u * 4), 32 + u * 8, dt, late ? 2.4 : 99, t); }
   }

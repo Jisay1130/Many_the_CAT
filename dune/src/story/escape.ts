@@ -80,7 +80,7 @@ export class EscapeChapter implements Chapter {
       const walk = gone && st > 0.7 && st < 2.2; if (gone && st >= 1.2 && st - dt < 1.2) sound.bark(0, 3);
       milk.update({ mode: 'idle', speed: walk ? 1.2 : 0, time: t, dt, lookAt: gone ? V(0, y + 1, Z + 5) : cat.headWorld(V(0, 0, 0)) });
       cat.update({ mode: 'idle', speed: 0, time: t, dt, lookAt: milk.headWorld(V(0, 0, 0)) });
-      if (shot === 'milk') r.aim(V(0.72, y + 1.22, Z - 5.2 + st * 0.03), V(-0.02, y + 1.04, Z - 2.7), 33, dt, 99, t);
+      if (shot === 'milk') r.aim(V(0.72, y + 1.22, Z - 5.2 + st * 0.03), V(-0.02, y + 1.12, Z - 2.7), 39, dt, 99, t);
       else if (shot === 'many') r.aim(V(-0.72, y + 1.1, Z - 3.15 - st * 0.03), V(0.02, y + 0.92, Z - 5.2), 32, dt, 99, t);
       else r.aim(V(0.3, y + 0.95, Z - 6.6 + st * 0.12), V(-0.05, y + 0.98, Z), 34, dt, 99, t);
     }
