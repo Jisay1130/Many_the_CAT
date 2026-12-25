@@ -4,7 +4,7 @@ import type { Mode } from './sim';
 import { PINK } from './world';
 import { clamp, lerp, noise2, smoothstep } from './terrain';
 
-type V3 = [number, number, number];
+export type V3 = [number, number, number];
 interface Prim { a: V3; b: V3; ra: number; rb: number; bone: number }
 
 const len = (x: number, y: number, z: number) => Math.sqrt(x * x + y * y + z * z);
@@ -15,13 +15,13 @@ function capsule(x: number, y: number, z: number, p: Prim): number {
   const t = l < 1e-9 ? 0 : clamp((px * bx + py * by + pz * bz) / l, 0, 1);
   return len(px - bx * t, py - by * t, pz - bz * t) - lerp(p.ra, p.rb, t);
 }
-const smin = (a: number, b: number, k: number) => {
+export const smin = (a: number, b: number, k: number) => {
   const h = Math.max(k - Math.abs(a - b), 0) / k;
   return Math.min(a, b) - h * h * k * 0.25;
 };
 
 /** Surface nets: 거리장에서 매끈한 메시를 뽑는다. */
-function surfaceNets(f: (x: number, y: number, z: number) => number, min: V3, max: V3, cell: number) {
+export function surfaceNets(f: (x: number, y: number, z: number) => number, min: V3, max: V3, cell: number) {
   const n = [0, 1, 2].map((i) => Math.ceil((max[i] - min[i]) / cell) + 1);
   const at = (i: number, j: number, k: number) => i + n[0] * (j + n[1] * k);
   const val = new Float32Array(n[0] * n[1] * n[2]);
@@ -270,6 +270,8 @@ vec2 bibUv(vec3 p){ return vec2(atan(p.x,p.z-.22)/2.3+.5,1.+(neckLine(p)+.012)/.
 float strapMask(vec3 p){ return max(max(step(abs(neckLine(p)),.021),step(abs(p.z-.055),.02)),step(abs(p.x),.02)*step(.5,p.y)*step(.05,p.z)*step(neckLine(p),0.)*step(p.z,.24)); }
 float bibMask(vec3 p){ vec2 b=bibUv(p); return step(.24,p.z)*step(b.y,1.)*step(length(vec2((b.x-.5)*2.08,(1.-b.y)*1.04)),1.); }
 float suitMask(vec3 p){ return max(strapMask(p),bibMask(p)); }`;
+/** 후드를 쓰면 귀와 뒤통수를 그리지 않는다. 후드 밖으로 비집고 나오기 때문이다 */
+const HOODED = /* glsl */ `float suitMask(vec3 p){ return max(step(p.z,0.),step(.2,abs(p.x))); }`;
 type Build = 'cat' | 'dog' | 'bichon';
 const MASK: Record<Build, string> = { cat: SUIT, dog: KNIT, bichon: HARNESS };
 
@@ -357,7 +359,7 @@ function headColor(x0: number, y: number, z: number, nz: number): [number, numbe
 }
 
 const SHELLS = 14;
-function furMaterial(shell: number, height: number, skinCell: number, uSuit = { value: 0 }, of = SHELLS, build: Build = 'cat', [clump, fine]: [number, number] = [0, 100]) {
+function furMaterial(shell: number, height: number, skinCell: number, uSuit = { value: 0 }, of = SHELLS, build: Build = 'cat', [clump, fine]: [number, number] = [0, 100], head = false) {
   const curl = build !== 'cat';
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, envMapIntensity: 0.9, alphaToCoverage: shell > 0 });
   const k = shell / of;
@@ -370,12 +372,12 @@ function furMaterial(shell: number, height: number, skinCell: number, uSuit = { 
         vec3 transformed=position+comb*(uK*aFur*${height.toFixed(4)});`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vRest; varying float vFur; uniform float uK,uRim,uSuit; ${MASK[build]}
+        varying vec3 vRest; varying float vFur; uniform float uK,uRim,uSuit; ${head ? HOODED : MASK[build]}
         float curls(vec3 p){ p+=.013*vec3(sin(p.y*41.),sin(p.z*37.),sin(p.x*43.)); vec3 q=p*${fine.toFixed(1)}; return clamp(.5+.36*dot(sin(q),cos(q.zxy)),0.,1.); }
         float h31(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         { vec3 q=(vRest${curl ? '+uK*.011*vec3(sin(vRest.y*105.+vRest.z*40.),sin(vRest.z*115.+vRest.x*50.),sin(vRest.x*110.+vRest.y*45.))' : ''})*${(1 / skinCell).toFixed(1)}; vec3 c=floor(q); float r=h31(c);
-          if(uSuit>.5&&uK>0.&&suitMask(vRest)>.5${build === 'dog' ? '&&suitMask(vRest+vec3(0.,.026,0.))>.5' : ''}) discard;
+          if(uSuit>.5&&${head ? '' : 'uK>0.&&'}suitMask(vRest)>.5${build === 'dog' && !head ? '&&suitMask(vRest+vec3(0.,.026,0.))>.5' : ''}) discard;
           float lock=${clump ? `mix(1.,curls(vRest),${clump.toFixed(2)})` : '1.'}, k=uK/mix(.5,1.,lock);
           if(uK>0.){ float d=length(fract(q)-.5); float rad=.74-k*.46; if(vFur<.05||r<k*.9||d>rad) discard; diffuseColor.a=smoothstep(rad,rad-.22,d); }
           float lum=dot(diffuseColor.rgb,vec3(.33));
@@ -384,7 +386,7 @@ function furMaterial(shell: number, height: number, skinCell: number, uSuit = { 
         { float fr=pow(1.-clamp(dot(normalize(vViewPosition),normalize(vNormal)),0.,1.),3.);
           totalEmissiveRadiance+=(diffuseColor.rgb+.05)*vec3(1.,.72,.5)*fr*.32*uK*uRim; }`);
   };
-  m.customProgramCacheKey = () => `fur-${height}-${skinCell}-${build}-${clump}-${fine}`;
+  m.customProgramCacheKey = () => `fur-${height}-${skinCell}-${build}-${clump}-${fine}-${head}`;
   return m;
 }
 
@@ -539,6 +541,8 @@ export class Cat {
   private feet = [false, false, false, false];
   private twitch = 0;
   private uSuit = { value: 0 };
+  private uHood = { value: 0 };
+  private wrapped: THREE.Object3D[] = [];
   private suit!: THREE.SkinnedMesh;
   private hose = new THREE.Group();
   private collar!: THREE.Mesh;
@@ -635,7 +639,7 @@ export class Cat {
     });
     const all = this.coat.shells ?? SHELLS;
     for (let s = 0; s <= (len0 ? all : 0); s++) {
-      const m = new THREE.Mesh(g, furMaterial(s, dog ? 0.05 : 0.025, dog ? 0.0043 : 0.0037, undefined, all, this.build, this.coat.curl));
+      const m = new THREE.Mesh(g, furMaterial(s, dog ? 0.05 : 0.025, dog ? 0.0043 : 0.0037, this.uHood, all, this.build, this.coat.curl, true));
       m.castShadow = s === 0; m.receiveShadow = true; m.userData.shell = s;
       H.add(m);
     }
@@ -742,6 +746,13 @@ export class Cat {
   /** gear: 0 옷만, 1 목 테까지, 2 코 호스까지 */
   setSuit(on: boolean, gear = on ? 2 : 0) { if (this.coat.dog) { on = true; gear = 0; } // 우유는 언제나 제 옷을, 호빵이는 제 하네스를 입는다
     this.uSuit.value = on ? 1 : 0; this.suit.visible = on; this.hose.visible = gear > 1; this.collared = gear > 0; this.collar.visible = this.collared && !this.wearing; }
+  /** 후드 담요를 씌운다. 후드는 머리를, 자락은 몸을 따라간다. 비우면 벗긴다 */
+  wrap(hood?: THREE.Object3D, cape?: THREE.Object3D) {
+    for (const o of this.wrapped) o.removeFromParent();
+    this.wrapped = []; this.uHood.value = hood ? 1 : 0;
+    if (hood) { this.head.add(hood); this.wrapped.push(hood); }
+    if (cape) { this.root.add(cape); this.wrapped.push(cape); }
+  }
   /** 캣닢을 많이 먹을수록 눈이 파래진다 (0~1) */
   setBlue(k: number) {
     k = Math.round(clamp(k, 0, 1) * 6) / 6;

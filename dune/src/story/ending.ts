@@ -4,6 +4,7 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 import { bagShelter, catnipPlant } from '../world';
 import type { Cat } from '../cat';
 import { smoothstep } from '../terrain';
+import { hoodedBlanket } from './blanket';
 import { flatDune } from './field';
 import { NightDesert } from './night';
 import { Crowd, merge, mesh, metal } from './props';
@@ -39,7 +40,7 @@ const loafGeometry = () => merge([new THREE.SphereGeometry(0.4, 14, 10).scale(0.
 
 export interface Cast { many: Cat; milk: Cat; kid: Cat; jjabdam: Cat; tabby: Cat; bald: Cat; hop: Cat }
 export class SleepingDesert {
-  readonly n: NightDesert; private y: number; private bag = bagShelter(); private others: Crowd; private on = false;
+  readonly n: NightDesert; private y: number; private bag = bagShelter(); private others: Crowd; private on = false; private blanket = hoodedBlanket();
   constructor(private s: Stage) {
     const H = flatDune(12, 60); this.n = new NightDesert(s, H, 0.007); this.y = H(0, 0); const sc = this.n.scene;
     this.bag.getObjectByName('beam')?.removeFromParent(); this.bag.position.set(0, this.y + 1.55, 0); this.bag.rotation.y = 0; ((this.bag.children[0] as THREE.Mesh).material as THREE.MeshStandardMaterial).map = null; sc.add(this.bag);
@@ -52,9 +53,10 @@ export class SleepingDesert {
     if (!this.on) {
       this.on = true; this.n.enter();
       for (const q of all) { q.reach = q.lean = q.arch = 0; q.setSuit(false); q.setVisible(true); q.root.rotation.set(0, 0, 0); sc.add(q.root); }
+      c.milk.wrap(this.blanket.hood, this.blanket.cape); // 목도리는 매끈이에게 갔으니, 우유는 물방울무늬 담요를 덮는다
       sc.add(c.bald.tail); c.bald.root.scale.setScalar(1.3); c.milk.root.scale.setScalar(1.36); c.milk.wag = 0.5; for (const q of [c.many, c.kid, c.jjabdam, c.tabby]) q.root.scale.setScalar(q === c.kid ? 1.1 : 1.3);
       const put = (q: Cat, x: number, dy: number, z: number, f: number) => { q.root.position.set(x, y + dy, z); q.root.rotation.y = f; };
-      put(c.milk, 0.86, 0, 5.0, -0.12); put(c.kid, 2.7, 0, 4.3, -0.4); put(c.tabby, -2.6, 0, 4.2, 0.5); put(c.jjabdam, 3.7, 0, 5.3, -0.5); put(c.bald, -0.5, 0.14, 2.7, 0.1); c.hop.root.scale.set(1.5, 1.38, 1.42); c.hop.wag = 0.2; put(c.hop, 0.6, 0.14, 2.75, -0.12);
+      put(c.milk, 1.0, 0, 5.0, -0.12); put(c.kid, 2.7, 0, 4.3, -0.4); put(c.tabby, -2.6, 0, 4.2, 0.5); put(c.jjabdam, 3.7, 0, 5.3, -0.5); put(c.bald, -0.5, 0.14, 2.7, 0.1); c.hop.root.scale.set(1.5, 1.38, 1.42); c.hop.wag = 0.2; put(c.hop, 0.6, 0.14, 2.75, -0.12);
     }
     const warm = shot === 'warm'; c.many.setVisible(!warm); c.milk.setVisible(!warm);
     c.hop.root.position.x = 0.6 + (warm ? 0.95 * (1 - smoothstep(0.5, 2.2, st)) : 0);
@@ -63,7 +65,7 @@ export class SleepingDesert {
     c.many.root.position.set(-0.42 + Math.sin(a) * 0.22 * (1 - k), y, 5.05 + (Math.cos(a) - 1) * 0.22 * (1 - k)); c.many.root.rotation.y = 0.1 + a;
     const late = shot === 'bread' && st > 5.4;
     c.many.update({ mode: turning ? 'sneak' : 'loaf', speed: turning ? 1.6 : 0, time: t, dt, lookAt: late || shot === 'night' ? undefined : c.milk.headWorld(V(0, 0, 0)), sleepy: late });
-    c.milk.update({ mode: 'loaf', speed: 0, time: t + 1, dt, lookAt: late || shot === 'night' ? undefined : c.many.headWorld(V(0, 0, 0)), sleepy: late }); if (late) c.milk.wag = 0;
+    c.milk.update({ mode: 'loaf', speed: 0, time: t + 1, dt, lookAt: late || shot === 'night' ? undefined : c.many.headWorld(V(0, 0, 0)).add(V(0.5, 0, 1.15)), sleepy: late }); if (late) c.milk.wag = 0;
     [c.kid, c.jjabdam, c.tabby].forEach((q, i) => q.update({ mode: 'loaf', speed: 0, time: t + i * 2, dt, sleepy: true }));
     // 떨던 매끈이가 호빵이 옆에서 처음으로 눈을 감는다
     c.bald.update({ mode: 'loaf', speed: 0, time: t + 6, dt, lookAt: warm ? c.hop.headWorld(V(0, 0, 0)) : undefined, sleepy: !warm || st > 6 }); c.hop.update({ mode: 'loaf', speed: warm && st > 0.5 && st < 2.2 ? 0.5 : 0, time: t + 8, dt, lookAt: warm ? c.bald.headWorld(V(0, 0, 0)) : undefined, sleepy: !warm });
@@ -72,7 +74,7 @@ export class SleepingDesert {
     if (Math.random() < dt * 10) this.s.dust.emit({ x: (Math.random() - 0.5) * 26, y: y + Math.random() * 3, z: (Math.random() - 0.5) * 20, vy: 0.2, vx: 0.1, size: 0.05, life: 4, alpha: 0.8, color: 0xffbe3a, glow: 1 });
     if (warm) rig.aim(V(0.35 - st * 0.02, y + 1.12, 5.35 - st * 0.03), V(0.14, y + 0.86, 2.8), 47, dt, 99, t);
     else if (shot === 'night') rig.aim(V(-7.4 + st * 0.12, y + 2.5 + st * 0.05, 14.5 - st * 0.2), V(0.9, y + 2.3, 0), 44, dt, 99, t);
-    else { const u = smoothstep(6, 13, st); rig.aim(V(0.1 - u * 8, y + 0.95 + u * 3.2, 8.2 - st * 0.03 + u * 13), V(0.22 + u * 2, y + 0.62 + u * 1.6, 5 - u * 4), 32 + u * 8, dt, late ? 2.4 : 99, t); }
+    else { const u = smoothstep(6, 13, st); rig.aim(V(0.1 - u * 8, y + 0.95 + u * 3.2, 8.2 - st * 0.03 + u * 13), V(0.3 + u * 1.92, y + 0.68 + u * 1.54, 5 - u * 4), 36 + u * 4, dt, late ? 2.4 : 99, t); }
   }
-  dispose(c: Cast) { this.n.dispose(); this.s.sound.update(0, 0, false); freeScene(this.n.scene, [...[c.many, c.milk, c.kid, c.jjabdam, c.tabby, c.bald, c.hop].map((q) => q.root), c.bald.tail, this.s.dust.points]); }
+  dispose(c: Cast) { c.milk.wrap(); this.blanket.dispose(); this.n.dispose(); this.s.sound.update(0, 0, false); freeScene(this.n.scene, [...[c.many, c.milk, c.kid, c.jjabdam, c.tabby, c.bald, c.hop].map((q) => q.root), c.bald.tail, this.s.dust.points]); }
 }
