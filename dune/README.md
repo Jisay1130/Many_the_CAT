@@ -108,6 +108,7 @@ npm run music -- ride      # 고른 곡만
 | `src/terrain.ts` | 지형 높이, 바위·캣닢·물그릇 위치 |
 | `src/world.ts` | 모래·하늘 셰이더, 소품, 은신처 |
 | `src/cat.ts` | 매니와 등장 고양이, 강아지 우유와 호빵이의 모양, 무늬, 털, 움직임 |
+| `src/story/blanket.ts` | 마지막 밤에 우유가 덮는 물방울무늬 후드 담요 |
 | `src/worm.ts` | 청소기 벌레 |
 | `src/fx.ts`, `src/audio.ts`, `src/hud.ts` | 먼지·발자국, 합성 음향, 화면 표시 |
 | `src/score.ts` | 장면 음악 재생, 되풀이, 긴장한 층 |
