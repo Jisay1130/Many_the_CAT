@@ -199,7 +199,7 @@ export class DuelChapter implements Chapter {
     if (shot === 'many') return cut(w(-1.2, 1.0 + st * 0.01, 0.72), w(-0.04, 0.9, -1.0), 37);
     if (!this.arena) {
       if (shot === 'wide') return cut(V(-6.2 + st * 0.3, 2.9, -5.2 + st * 0.3), V(0, 0.8, 0), 42);
-      if (shot === 'hop') return cut(V(1.75 + st * 0.03, 1.05, 1.0), V(4.55, 0.78, 0.36), 42);
+      if (shot === 'hop') return cut(V(1.75 + st * 0.03, 1.05, 1.0), V(4.55, 0.98, 0.36), 50);
       if (shot === 'pals') return cut(V(1.35, 1.15, -0.55), V(4.3, 0.86, -1.95), 34);
       if (shot === 'spit') return st > 5.4 && st < 9.4 ? cut(V(1.9, 0.95, 0.75), V(4.4, 0.8, -0.5), 46) : cut(w(3.1 - st * 0.03, 0.85, -0.1), w(-0.1, 0.5, 0), 42);
       return cut(w(2.5, 1.15, -1.6), w(0, 0.45, GAP), 34);

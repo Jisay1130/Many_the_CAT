@@ -71,7 +71,7 @@ export class DeepChapter implements Chapter {
   private enterHall() {
     const { cat, dust, renderer, grade } = this.s, sc = this.hall.scene; this.inside = false; this.scene = sc; sc.add(cat.root, cat.tail, dust.points, ...this.cast().map((q) => q.root)); dust.ground = () => -5; dust.clear(); dust.uniforms.uTint.value.setRGB(1, 1, 1); grade.uNight.value = grade.uMono.value = 0; renderer.toneMappingExposure = 0.95; setFurRim(0.5);
     cat.root.scale.setScalar(1.3); this.kid.root.scale.setScalar(1.1); this.chief.root.scale.setScalar(1.38); this.jjab.root.scale.setScalar(1.3); this.hop.root.scale.set(1.62, 1.5, 1.55);
-    const put = (q: { root: THREE.Group }, x: number, z: number, f: number) => { q.root.position.set(x, 0, z); q.root.rotation.set(0, f, 0); }; put(cat, 0, EDGE, 0); put(this.kid, 0.95, EDGE - 0.1, -0.35); put(this.chief, 2.5, EDGE - 0.7, -0.75); put(this.hop, -1.25, EDGE - 0.2, 0.55); put(this.jjab, -2.6, EDGE - 0.9, 0.7);
+    const put = (q: { root: THREE.Group }, x: number, z: number, f: number) => { q.root.position.set(x, 0, z); q.root.rotation.set(0, f, 0); }; put(cat, 0, EDGE, 0); put(this.kid, 0.95, EDGE - 0.1, -0.35); put(this.chief, 2.5, EDGE - 0.7, -0.75); put(this.hop, -1.45, EDGE - 0.2, 0.55); put(this.jjab, -2.95, EDGE - 0.9, 0.7);
   }
   private enterDream() {
     const { cat, dust, renderer } = this.s; this.inside = true; this.hall.thin(false); this.scene = this.n.scene; this.n.enter(); renderer.toneMappingExposure = 1.0; dust.uniforms.uTint.value.setRGB(0.95, 0.66, 0.4); this.s.grade.uNight.value = 0.15; this.n.sky.uniforms.uNight.value = 0.62; this.n.sun.color.set(0xffb26a); this.n.sun.intensity = 2.1; this.n.hemi.color.set(0x9a6a86); this.n.hemi.groundColor.set(0x5a2c1c); this.n.hemi.intensity = 1.0; (this.n.scene.fog as THREE.FogExp2).color.set(0x6a3a30); this.n.scene.add(cat.root, cat.tail, this.milk.root); cat.root.scale.setScalar(1.6); cat.root.rotation.set(0, Math.PI, 0); this.milk.setSuit(true, 0); this.milk.setScarf(false); this.milk.root.scale.setScalar(1.8); this.milk.root.visible = false; setFurRim(1.2);
@@ -101,7 +101,7 @@ export class DeepChapter implements Chapter {
     else if (shot === 'pool') cut(V(1.9 - st * 0.05, 0.62, -8.2), V(0.35, 0.42, EDGE), 36);
     else if (shot === 'hall2') cut(V(0.9, 1.35 + st * 0.03, EDGE - 2.7 + st * 0.05), V(0, 2.3, 4), 46);
     else if (shot === 'tabby') { const a = late ? 0.35 : 0; cut(V(0.95 + a, 1.05 - a * 0.7, EDGE + 1.75 - st * 0.02), V(2.42, 0.98 + a * 0.3, EDGE - 0.62), late ? 40 : 33); }
-    else if (shot === 'hop') cut(V(-0.35, 1.0, EDGE + 3.0 - st * 0.03), V(-0.95, 0.74, EDGE), 34);
+    else if (shot === 'hop') cut(V(-0.35, 1.0, EDGE + 3.0 - st * 0.03), V(-1.05, 0.84, EDGE), 39);
     else if (shot === 'drink') cut(V(-0.75 + st * 0.05, 0.8, EDGE + 3.0), V(0.12, 0.6, EDGE + 0.2), 36);
     else if (shot === 'wake') cut(V(0.5, 1.0, EDGE + 3.3), V(-0.5, 0.74, EDGE), 34);
     else if (shot === 'speech') { const k = smoothstep(0, 7, st); cut(V(1.5 - k * 1.1, 1.5 + k * 0.9, EDGE - 2.7 - k * 1.1), V(0, 2.4 + k * 0.6, 6), 50); }
