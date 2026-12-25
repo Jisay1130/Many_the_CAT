@@ -81,11 +81,18 @@ export class FlightChapter implements Chapter {
     f.crew.forEach((c, k) => {
       const q = this.crew[k];
       if (c.aboard) { // 올라탄 친구는 매니 뒤에 끼어 앉는다
-        if (q.root.parent !== this.craft.seat) { this.craft.seat.add(q.root); q.root.scale.setScalar([0.8, 0.6, 0.78][k]); q.wag = 1; q.root.position.set([0.48, 0.34, -0.14][k], [0, 0.44, 0.24][k], [-0.3, -0.85, -1.15][k]); q.root.rotation.set(0, 0, 0); cat.root.position.x = -0.24; this.s.talk.say(k); }
+        if (q.root.parent !== this.craft.seat) { this.craft.seat.add(q.root); q.root.scale.setScalar([0.8, 0.6, 0.78][k]); q.wag = 1; q.hail = 0; q.root.position.set([0.48, 0.34, -0.14][k], [0, 0.44, 0.24][k], [-0.3, -0.85, -1.15][k]); q.root.rotation.set(0, 0, 0); cat.root.position.x = -0.24; this.s.talk.say(k); }
         q.update({ mode: 'idle', speed: 0, time: t + k * 2, dt, lookAt: shot === 'back' && phase === 'outro' ? this.s.cam.position : undefined }); return;
       }
       q.root.visible = this.st < 2.4; if (!q.root.visible) return;
-      q.update({ mode: 'idle', speed: 0, time: t + k * 3, dt, lookAt: phase === 'intro' && talkTo >= 0 ? undefined : g.position });
+      let pace = 0;
+      if (k === 2 && phase === 'play') { // 짭담이는 매니를 알아보면 꼬리를 곧게 세우고 마중 나온다
+        const dx = f.x - c.x, dz = f.z - c.z, d = Math.hypot(dx, dz), r = q.root; q.hail = d < 62 && !this.st ? 1 : 0;
+        const to = q.hail ? Math.min(5, d * 0.5) : 0, gx = c.x + (dx / (d || 1)) * to - r.position.x, gz = c.z + (dz / (d || 1)) * to - r.position.z, gap = Math.hypot(gx, gz);
+        if (gap > 0.3) { pace = 2.2; const s = Math.min(gap, pace * dt) / gap; r.position.x += gx * s; r.position.z += gz * s; r.position.y = H(r.position.x, r.position.z); }
+        if (q.hail || pace) { const a = (pace ? Math.atan2(gx, gz) : Math.atan2(dx, dz)) - r.rotation.y; r.rotation.y += Math.atan2(Math.sin(a), Math.cos(a)) * (1 - Math.exp(-dt * 4)); }
+      }
+      q.update({ mode: 'idle', speed: pace, time: t + k * 3, dt, lookAt: phase === 'intro' && talkTo >= 0 ? undefined : g.position });
       if (Math.random() < dt * 17) dust.emit({ x: c.x + 1.6, y: H(c.x, c.z) + 0.4, z: c.z, vx: 1.6 + Math.random(), vy: 3.6 + Math.random() * 1.6, vz: 0.5, size: 1, life: 3.8, alpha: 0.42, grow: 5, color: 0xe8629a, g: 0.1 });
     });
 
@@ -154,5 +161,5 @@ export class FlightChapter implements Chapter {
     if (bake) this.rig.aim(at(0, 0, 1.15).addScaledVector(V(s, 0, c), 3.7 - st * 0.03), at(0, -0.2, 0.78), 42, dt, 99, t); else this.rig.aim(at(-4.6 - st * 0.12, 0.5 - st * 0.05, 1.05), at(6, 0.95, 3.7), 56, dt, 99, t);
     return {};
   }
-  dispose() { const m = this.crew[0]; m.reach = 0; m.setScarf(false); m.tail.removeFromParent(); this.s.sound.scene(0, 0); this.field.dispose(); freeScene(this.scene, [this.s.cat.root, ...this.crew.map((q) => q.root), this.s.dust.points]); }
+  dispose() { const m = this.crew[0]; m.reach = 0; m.setScarf(false); this.crew[2].hail = 0; m.tail.removeFromParent(); this.s.sound.scene(0, 0); this.field.dispose(); freeScene(this.scene, [this.s.cat.root, ...this.crew.map((q) => q.root), this.s.dust.points]); }
 }

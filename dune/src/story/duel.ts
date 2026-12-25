@@ -252,7 +252,7 @@ export class DuelChapter implements Chapter {
     foe.update({ mode: 'loaf', speed: 0, time: t, dt, lookAt: cat.headWorld(V(0, 0, 0)), sleepy: this.warm > 3.5 });
     if (cat.wearing) cat.updateScarf(dt, t); else foe.updateScarf(dt, t);
     if (first && shot === 'pals') {
-      this.milk.wag = 1; this.s.sound.bark(); this.cage.visible = false; foe.root.visible = foe.tail.visible = false; this.cheer = 1;
+      this.milk.wag = 1; this.pals[1].hail = 1; this.s.sound.bark(); this.cage.visible = false; foe.root.visible = foe.tail.visible = false; this.cheer = 1;
       [[this.chief, 0.1, 3.9], [this.pals[0], -1.25, 4.5], [this.pals[1], 1.15, 4.9], [this.milk, -2.6, 3.7]].forEach(([q, x, z]) => { const r = (q as Cat).root; r.visible = true; r.position.set(x as number, 0, z as number); r.rotation.set(0, Math.PI + (x as number) * 0.2, 0); });
     }
     // 대모가 왕좌를 권한다. 매니의 대답은 '쉿' 한마디다
@@ -267,7 +267,7 @@ export class DuelChapter implements Chapter {
     const c = this.s.cat, n = this.night!; this.s.score.play('lullaby'); this.scene = n.n.scene; this.s.grade.uMono.value = 0; setFurRim(1); this.s.cam.up.set(0, 1, 0); this.rig.shot(shot); this.foe.setScarf(true, true);
     n.update({ many: c, milk: this.milk, kid: this.pals[0], jjabdam: this.pals[1], tabby: this.chief, bald: this.foe, hop: this.hop }, dt, t, shot, st, this.rig); return {};
   }
-  dispose() { setFurRim(1); this.s.cam.up.set(0, 1, 0); this.mine.mesh.removeFromParent(); this.theirs.mesh.removeFromParent(); const c0 = this.s.cat; this.night?.dispose({ many: c0, milk: this.milk, kid: this.pals[0], jjabdam: this.pals[1], tabby: this.chief, bald: this.foe, hop: this.hop }); this.mirror?.dispose(); this.cliff?.dispose();
+  dispose() { setFurRim(1); this.pals[1].hail = 0; this.s.cam.up.set(0, 1, 0); this.mine.mesh.removeFromParent(); this.theirs.mesh.removeFromParent(); const c0 = this.s.cat; this.night?.dispose({ many: c0, milk: this.milk, kid: this.pals[0], jjabdam: this.pals[1], tabby: this.chief, bald: this.foe, hop: this.hop }); this.mirror?.dispose(); this.cliff?.dispose();
     freeScene(this.room, [this.elder.root, c0.root, c0.tail, this.foe.root, this.foe.tail, this.milk.root, this.chief.root, this.hop.root, ...this.pals.map((q) => q.root), this.s.dust.points]); this.foe.setScarf(false); const c = this.s.cat; c.reach = c.lean = c.arch = 0; this.s.grade.uMono.value = 0; this.s.grade.uWarp.value = 0; }
 }
 export type { Side };

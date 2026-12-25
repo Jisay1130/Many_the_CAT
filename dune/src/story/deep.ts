@@ -95,7 +95,9 @@ export class DeepChapter implements Chapter {
     const sip = shot === 'drink' && !late ? smoothstep(3.2, 4.4, st) : 0; cat.root.rotation.x = 0; cat.root.position.set(0, 0, EDGE); if (first && shot === 'drink') cat.lick(); if (sip > 0 && Math.random() < dt * 1.6) { cat.lick(); sound.drink(); }
     const down = late && shot === 'wake' && st < 1.1; this.chief.arch = late && shot === 'tabby' ? 0.5 : 0; if (first && shot === 'tabby') this.chief.meow();
     cat.update({ mode: down ? 'loaf' : 'idle', speed: 0, time: t, dt, sleepy: down, lookAt: sip > 0.1 ? this.hall.bowl.position.clone().add(V(0, 0.1, 0)) : shot === 'pool' ? V(0.3, -0.4, EDGE + 4) : shot === 'drink' ? V(2.4, 1, EDGE) : late && shot === 'face' ? V(-0.9, 1.3, EDGE + 6) : V(0, 2.6, 6) });
-    this.kid.update({ mode: 'idle', speed: 0, time: t + 2, dt, lookAt: shot === 'pool' ? (st % 5 < 2.6 ? me : V(0.6, -0.4, EDGE + 4)) : me }); this.chief.update({ mode: 'idle', speed: 0, time: t + 4, dt, lookAt: late && shot === 'tabby' ? V(0, 5, 10) : me }); this.hop.update({ mode: 'loaf', speed: 0, time: t + 6, dt, lookAt: me }); this.jjab.update({ mode: 'idle', speed: 0, time: t + 8, dt, lookAt: me }); cat.updateScarf(dt, t);
+    this.kid.update({ mode: 'idle', speed: 0, time: t + 2, dt, lookAt: shot === 'pool' ? (st % 5 < 2.6 ? me : V(0.6, -0.4, EDGE + 4)) : me }); this.chief.update({ mode: 'idle', speed: 0, time: t + 4, dt, lookAt: late && shot === 'tabby' ? V(0, 5, 10) : me }); this.hop.update({ mode: 'loaf', speed: 0, time: t + 6, dt, lookAt: me }); const near = late && shot === 'wake', go = near ? clamp((st - 0.6) / 2.6, 0, 1) : 0, j = this.jjab; j.hail = near ? 1 : 0; // 깨어난 매니에게 꼬리를 세우고 다가온다
+    if (near) { j.root.position.set(lerp(1.0, 0.62, go), 0, lerp(EDGE - 3.9, EDGE - 1.3, go)); j.root.rotation.y = -0.15; this.kid.root.position.x = 1.36; } else if (late && first) { j.root.position.set(-2.95, 0, EDGE - 0.9); j.root.rotation.y = 0.7; this.kid.root.position.x = 0.95; }
+    j.update({ mode: 'idle', speed: go > 0 && go < 1 ? 0.9 : 0, time: t + 8, dt, lookAt: me }); cat.updateScarf(dt, t);
     const cut = (a: THREE.Vector3, b: THREE.Vector3, f: number) => r.aim(a, b, f, dt, 99, t);
     if (shot === 'hall') cut(V(-15 + st * 0.35, 8.6 - st * 0.12, -19.5 + st * 0.3), V(3, 1.4, 4), 50);
     else if (shot === 'pool') cut(V(1.9 - st * 0.05, 0.62, -8.2), V(0.35, 0.42, EDGE), 36);
@@ -154,6 +156,6 @@ export class DeepChapter implements Chapter {
   private crumble(...list: number[]) { for (const k of list) { const f = this.fakes[k]; if (f.userData.gone) continue; f.userData.gone = 1; const p = f.position; for (let q = 0; q < 26; q++) this.s.dust.emit({ x: p.x + (Math.random() - 0.5) * 0.9, y: p.y + Math.random() * 1.7, z: p.z + (Math.random() - 0.5) * 0.9, vx: 1 + Math.random() * 1.6, vy: -0.4, vz: 0, size: 0.5 + Math.random() * 0.5, life: 1.6, alpha: 0.4, g: -2.4, grow: 1.5 }); } }
 
   dispose() {
-    const c = this.s.cat, keep = [c.root, c.tail, this.milk.root, ...this.cast().map((q) => q.root), this.s.dust.points]; this.n.dispose(); this.hall.dispose(keep); freeScene(this.n.scene, keep); setFurRim(1); this.chief.arch = 0; c.root.rotation.set(0, 0, 0); this.s.grade.uSpice.value = this.s.grade.uMono.value = 0; this.s.sound.scene(0, 0); this.milk.root.visible = true;
+    const c = this.s.cat, keep = [c.root, c.tail, this.milk.root, ...this.cast().map((q) => q.root), this.s.dust.points]; this.n.dispose(); this.hall.dispose(keep); freeScene(this.n.scene, keep); setFurRim(1); this.chief.arch = 0; this.jjab.hail = 0; c.root.rotation.set(0, 0, 0); this.s.grade.uSpice.value = this.s.grade.uMono.value = 0; this.s.sound.scene(0, 0); this.milk.root.visible = true;
   }
 }

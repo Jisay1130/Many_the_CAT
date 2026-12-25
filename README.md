@@ -11,7 +11,7 @@ Jisay와 Hyeonsik의 게임 놀이터입니다. 지금은 각자 게임을 하�
 
 ## 매니의 듄
 
-[![잠자리 비행기 앞에 모인 매니, 우유, 짭담이와 꼬마](docs/manys-dune.jpg)](https://jisay1130.github.io/Many_the_CAT/)
+[![잠자리 비행기에 탄 매니와 우유, 뒤에 앉은 짭담이와 호빵이](docs/manys-dune.jpg)](https://jisay1130.github.io/Many_the_CAT/)
 
 매니가 모래벌레의 사막을 누비는 3D 게임입니다. 영화 「듄」의 장면을 고양이 세계로 옮긴 여덟 장의 이야기와, 벌레를 피해 캣닢을 모으는 자유 탐험이 있습니다.
 
