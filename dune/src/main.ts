@@ -13,7 +13,7 @@ import { Cat } from './cat';
 import { Worm } from './worm';
 import { Footprints, Particles } from './fx';
 import { Sound } from './audio';
-import { Hud } from './hud';
+import { Hud, PLAY_SKIP } from './hud';
 import { Score, type Mood } from './score';
 import { Talk } from './story/talk';
 import { Crowd, Thumper, figureGeometry } from './story/props';
@@ -206,7 +206,7 @@ function reachBag() {
   talk.clear(); hud.reset(); yaw = f + Math.PI; pitch = 0.17; vision = 0; fade = 1; hud.dark(1); snapCamera();
 }
 /** 지금 건너뛸 수 있는 것: 컷신이나 가방 앞의 쪽지면 장면을, 조작 중이면 그 대목을 */
-const skippable = (): '' | 'scene' | 'play' => (screen === 'story' ? (director.phase !== 'play' ? 'scene' : director.canWin ? 'play' : '') : screen === 'play' && chapter === DESERT ? (sim.phase === 'won' ? 'scene' : sim.phase === 'play' ? 'play' : '') : '');
+const skippable = (): '' | 'scene' | 'play' => (screen === 'story' ? (director.phase !== 'play' ? 'scene' : PLAY_SKIP && director.canWin ? 'play' : '') : screen === 'play' && chapter === DESERT ? (sim.phase === 'won' ? 'scene' : PLAY_SKIP && sim.phase === 'play' ? 'play' : '') : '');
 function skipScene() { if (screen === 'story') director.skipScene(); else if (skippable() === 'scene') { talk.say('note'); talk.clear(); endT = 9; } }
 function skipPlay() { if (skippable() !== 'play') return; if (screen === 'story') director.skipPlay(); else reachBag(); }
 document.querySelector<HTMLButtonElement>('#skip button')!.addEventListener('click', (e) => { (e.currentTarget as HTMLElement).blur(); skipScene(); });

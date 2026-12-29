@@ -14,6 +14,8 @@ const CONTROLS = `<dl>
   <dt>마우스</dt><dd>둘러보기</dd>
 </dl>`;
 
+/** 테스트하는 동안만 조작 구간도 건너뛸 수 있게 한다. 정식판에서는 false로 바꾼다. 장면 건너뛰기는 그대로 남는다 */
+export const PLAY_SKIP: boolean = true;
 export interface Button { label: string; go: () => void; quiet?: boolean }
 const clock = (t: number) => `${Math.floor(t / 60)}분 ${Math.floor(t % 60)}초`;
 
@@ -65,7 +67,7 @@ export class Hud {
       [...(next ? [{ label: `${i + 2}장 ${CHAPTER_TEXT[i + 1].title}`, go: next }] : []), { label: '이야기 목록', go: list, quiet: !!next }]);
   }
   lost(title: string, text: string, again: () => void, list: () => void, skip: () => void) {
-    this.menu(`<h2>${title}</h2><p>${text}</p>`, [{ label: '다시 하기', go: again }, { label: '이 대목 건너뛰기', go: skip, quiet: true }, { label: '이야기 목록', go: list, quiet: true }]);
+    this.menu(`<h2>${title}</h2><p>${text}</p>`, [{ label: '다시 하기', go: again }, ...(PLAY_SKIP ? [{ label: '이 대목 건너뛰기', go: skip, quiet: true }] : []), { label: '이야기 목록', go: list, quiet: true }]);
   }
   pause(go: () => void, quit: () => void, chapter = -1, skip: Button | null = null) {
     const how = chapter >= 0 && chapter !== DESERT ? `<ul class="howto">${CHAPTER_TEXT[chapter].howto.map((h) => `<li>${h}</li>`).join('')}</ul>` : CONTROLS;
@@ -78,7 +80,7 @@ export class Hud {
       : ['목이 말라 쓰러졌습니다', '바위 위 물그릇을 찾아 보세요. 캣닢을 캐도 목을 조금 축일 수 있습니다.'];
     const row = (k: string, v: string) => `<tr><td>${k}</td><td>${v}</td></tr>`;
     this.menu(`<h2>${title}</h2><p>${text}</p><table>${row('걸린 시간', clock(s.time))}${save.best ? row('가장 빠른 기록', clock(save.best)) : ''}${row('캔 캣닢', `${s.catnip}개`)}${skip ? '' : row('가방에 넣은 캣닢', `${kept}개`)}</table>${stored ? '' : '<p>이 브라우저에서는 진행 상황을 저장할 수 없습니다. 창을 닫으면 사라집니다.</p>'}`,
-      skip ? [{ label: '다시 하기', go: again }, { label: '이 대목 건너뛰기', go: skip, quiet: true }, { label: '이야기 목록', go: bag, quiet: true }] : [{ label: `가방 열기 (캣닢 ${save.nip}개)`, go: bag }, { label: s.phase === 'won' ? `${save.stage}번째 탐험 떠나기` : '다시 하기', go: again, quiet: true }]);
+      skip ? [{ label: '다시 하기', go: again }, ...(PLAY_SKIP ? [{ label: '이 대목 건너뛰기', go: skip, quiet: true }] : []), { label: '이야기 목록', go: bag, quiet: true }] : [{ label: `가방 열기 (캣닢 ${save.nip}개)`, go: bag }, { label: s.phase === 'won' ? `${save.stage}번째 탐험 떠나기` : '다시 하기', go: again, quiet: true }]);
   }
   /** 가방 안: 모은 캣닢으로 능력을 키운다 */
   bag(save: Save, onBuy: (id: UpgradeId) => void, go: () => void, reset: () => void, focus?: UpgradeId) {
