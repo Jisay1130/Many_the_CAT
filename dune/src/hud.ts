@@ -14,7 +14,7 @@ const CONTROLS = `<dl>
   <dt>마우스</dt><dd>둘러보기</dd>
 </dl>`;
 
-interface Button { label: string; go: () => void; quiet?: boolean }
+export interface Button { label: string; go: () => void; quiet?: boolean }
 const clock = (t: number) => `${Math.floor(t / 60)}분 ${Math.floor(t % 60)}초`;
 
 export class Hud {
@@ -64,21 +64,21 @@ export class Hud {
     this.menu(`<h2>${next ? `${i + 1}장을 마쳤습니다` : '모두 잘 자요'}</h2><p>${text}</p>${gift ? `<p class="gold">가방에 캣닢 ${gift}개를 넣었습니다</p>` : ''}${stored ? '' : '<p>이 브라우저에서는 진행 상황을 저장할 수 없습니다. 창을 닫으면 사라집니다.</p>'}`,
       [...(next ? [{ label: `${i + 2}장 ${CHAPTER_TEXT[i + 1].title}`, go: next }] : []), { label: '이야기 목록', go: list, quiet: !!next }]);
   }
-  lost(title: string, text: string, again: () => void, list: () => void) {
-    this.menu(`<h2>${title}</h2><p>${text}</p>`, [{ label: '다시 하기', go: again }, { label: '이야기 목록', go: list, quiet: true }]);
+  lost(title: string, text: string, again: () => void, list: () => void, skip: () => void) {
+    this.menu(`<h2>${title}</h2><p>${text}</p>`, [{ label: '다시 하기', go: again }, { label: '이 대목 건너뛰기', go: skip, quiet: true }, { label: '이야기 목록', go: list, quiet: true }]);
   }
-  pause(go: () => void, quit: () => void, chapter = -1) {
+  pause(go: () => void, quit: () => void, chapter = -1, skip: Button | null = null) {
     const how = chapter >= 0 && chapter !== DESERT ? `<ul class="howto">${CHAPTER_TEXT[chapter].howto.map((h) => `<li>${h}</li>`).join('')}</ul>` : CONTROLS;
     this.menu(`<h2>잠깐 쉬는 중</h2>${how}<p><kbd>M</kbd> 소리 켜고 끄기</p>`,
-      [{ label: '계속하기', go }, { label: chapter >= 0 ? '이야기 나가기' : '이번 탐험 포기하기', go: quit, quiet: true }]);
+      [{ label: '계속하기', go }, ...(skip ? [skip] : []), { label: chapter >= 0 ? '이야기 나가기' : '이번 탐험 포기하기', go: quit, quiet: true }]);
   }
-  end(s: Sim, save: Save, kept: number, stored: boolean, bag: () => void, again: () => void, story = false) {
+  end(s: Sim, save: Save, kept: number, stored: boolean, bag: () => void, again: () => void, skip: (() => void) | null = null) {
     const [title, text] = s.phase === 'won' ? ['매니, 가방에 도착', '캣닢 냄새가 밴 가방 안에서 매니는 곧 잠이 들었습니다.']
       : s.cause === 'worm' ? ['청소기 벌레가 삼켰습니다', '벌레는 마지막으로 소리가 난 곳을 덮칩니다. 뛰거나 캔 다음에는 살금살금 자리를 옮기세요.']
       : ['목이 말라 쓰러졌습니다', '바위 위 물그릇을 찾아 보세요. 캣닢을 캐도 목을 조금 축일 수 있습니다.'];
     const row = (k: string, v: string) => `<tr><td>${k}</td><td>${v}</td></tr>`;
-    this.menu(`<h2>${title}</h2><p>${text}</p><table>${row('걸린 시간', clock(s.time))}${save.best ? row('가장 빠른 기록', clock(save.best)) : ''}${row('캔 캣닢', `${s.catnip}개`)}${story ? '' : row('가방에 넣은 캣닢', `${kept}개`)}</table>${stored ? '' : '<p>이 브라우저에서는 진행 상황을 저장할 수 없습니다. 창을 닫으면 사라집니다.</p>'}`,
-      story ? [{ label: '다시 하기', go: again }, { label: '이야기 목록', go: bag, quiet: true }] : [{ label: `가방 열기 (캣닢 ${save.nip}개)`, go: bag }, { label: s.phase === 'won' ? `${save.stage}번째 탐험 떠나기` : '다시 하기', go: again, quiet: true }]);
+    this.menu(`<h2>${title}</h2><p>${text}</p><table>${row('걸린 시간', clock(s.time))}${save.best ? row('가장 빠른 기록', clock(save.best)) : ''}${row('캔 캣닢', `${s.catnip}개`)}${skip ? '' : row('가방에 넣은 캣닢', `${kept}개`)}</table>${stored ? '' : '<p>이 브라우저에서는 진행 상황을 저장할 수 없습니다. 창을 닫으면 사라집니다.</p>'}`,
+      skip ? [{ label: '다시 하기', go: again }, { label: '이 대목 건너뛰기', go: skip, quiet: true }, { label: '이야기 목록', go: bag, quiet: true }] : [{ label: `가방 열기 (캣닢 ${save.nip}개)`, go: bag }, { label: s.phase === 'won' ? `${save.stage}번째 탐험 떠나기` : '다시 하기', go: again, quiet: true }]);
   }
   /** 가방 안: 모은 캣닢으로 능력을 키운다 */
   bag(save: Save, onBuy: (id: UpgradeId) => void, go: () => void, reset: () => void, focus?: UpgradeId) {
@@ -93,6 +93,11 @@ export class Hud {
         [{ label: '그대로 두기', go: () => this.bag(save, onBuy, go, reset) }, { label: '모두 지우기', go: reset, quiet: true }]) }]);
     const all = $('menu').querySelectorAll<HTMLButtonElement>('.shop button');
     all.forEach((b) => { b.onclick = () => onBuy(b.dataset.id as UpgradeId); if (b.dataset.id === focus && !b.disabled) b.focus(); });
+  }
+  /** 오른쪽 아래의 건너뛰기 안내. held: Enter를 누르고 있는 정도 0~1 */
+  skipHint(mode: '' | 'scene' | 'play', held = 0) {
+    const e = $('skip'); if (e.dataset.mode !== mode) e.dataset.mode = mode;
+    const w = `${Math.round(Math.min(1, held) * 100)}%`; if (e.style.getPropertyValue('--held') !== w) e.style.setProperty('--held', w);
   }
   show(v: boolean) { $('hud').hidden = !v; }
   hideMenu() { $('menu').hidden = true; }

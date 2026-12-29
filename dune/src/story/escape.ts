@@ -88,5 +88,6 @@ export class EscapeChapter implements Chapter {
     this.flash = clamp(this.flash, 0, 1);
     return {};
   }
+  win() { /* 4장의 조작은 사막에서 한다 */ }
   dispose() { this.milk.arch = 0; this.milk.root.scale.setScalar(1.5); this.s.sound.scene(0, 0); this.lair.dispose(); this.n.dispose(); freeScene(this.n.scene, [this.s.cat.root, this.milk.root, this.s.dust.points]); }
 }

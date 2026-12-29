@@ -5,7 +5,7 @@ import { SUN_DIR, aimSun, createSky, createSun } from '../world';
 import { clamp, lerp, smoothstep } from '../terrain';
 import { DuneField, flatDune } from './field';
 import { makeMaw } from './giant';
-import { FLIGHT, createFlight, stepFlight } from './rules';
+import { FLIGHT, createFlight, stepFlight, skipFlight } from './rules';
 import { Thopter, harvester } from './props';
 import { Rig, V, freeScene, type Chapter, type Marker, type Phase, type Readout, type Stage, type StoryInput } from './stage';
 
@@ -39,6 +39,7 @@ export class FlightChapter implements Chapter {
     s.score.play('arrival'); this.vis.set(this.sim.x, this.field.height(this.sim.x, this.sim.z) + this.sim.alt, this.sim.z);
   }
 
+  win() { const f = this.sim; if (this.swallowed) return; skipFlight(f); this.vis.set(f.x, this.field.height(f.x, f.z) + f.alt, f.z); }
   update(dt: number, t: number, i: StoryInput, phase: Phase, pt: number, shot: string, st: number): Readout {
     if (phase === 'outro' && (shot === 'dusk' || shot === 'bake')) return this.sunset(dt, t, shot, st);
     const talkTo = phase === 'intro' && shot.startsWith('crew') ? Number(shot[4]) : -1;

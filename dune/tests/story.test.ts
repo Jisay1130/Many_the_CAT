@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CHAPTER_TEXT, DREAM_LIES, DREAM_TRUE, chapterOf, type Line } from '../src/story/script';
-import { ARENA, BOX, CAVE, DREAM, FLIGHT, RIDE, SEEK, createBox, createDream, createDuel, createFlight, createRide, createSeek, rng, stepBox, stepDream, stepDuel, stepFlight, stepRide, stepSeek, type DuelRules, type FlightInput } from '../src/story/rules';
+import { ARENA, BOX, CAVE, DREAM, FLIGHT, RIDE, SEEK, createBox, createDream, createDuel, createFlight, createRide, createSeek, rng, skipBox, skipDream, skipDuel, skipFlight, skipRide, skipSeek, stepBox, stepDream, stepDuel, stepFlight, stepRide, stepSeek, type DuelRules, type FlightInput } from '../src/story/rules';
 
 const DT = 1 / 60;
 
@@ -112,6 +112,18 @@ describe('벌레 타기', () => {
   it('돌풍을 무시하면 훨씬 어렵다', () => expect(wins(60, false)).toBeLessThan(0.5));
   it('조종하지 않으면 떨어진다', () => expect(wins(0, false)).toBeLessThan(0.1));
   it('뛰어오르는 때를 세 번 놓치면 진다', () => expect(ride(1, 60, true, 0.2)).toMatchObject({ result: 'lost', tries: 3 }));
+});
+
+describe('건너뛰기', () => {
+  it('어느 장이든 이긴 상태가 되고, 이긴 신호는 한 번만 난다', () => {
+    const all = [[createBox(), skipBox], [createSeek(3), skipSeek], [createDuel(CAVE, 3), skipDuel], [createDuel(ARENA, 3), skipDuel], [createDream(3), skipDream], [createRide(3), skipRide]] as [{ result: string; events: string[] }, (s: never) => void][];
+    for (const [s, skip] of all) { skip(s as never); expect(s.result).toBe('won'); skip(s as never); expect(s.events).toEqual(['won']); }
+  });
+  it('수확기는 모두 태우고 안전한 자리에서 삼켜진다', () => {
+    const s = createFlight(); skipFlight(s); stepFlight(s, { fwd: 0, turn: 0, lift: 0 }, DT);
+    expect(s).toMatchObject({ result: 'won', cause: '', events: ['swallow'] });
+  });
+  it('이미 진 판은 뒤집지 않는다', () => { const s = createBox(); s.result = 'lost'; skipBox(s); expect(s.result).toBe('lost'); });
 });
 
 describe('대본', () => {

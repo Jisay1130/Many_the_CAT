@@ -102,8 +102,12 @@ world.scene.add(ghost);
 // ── 입력 (한글 입력 상태에서도 동작하도록 key 대신 code를 쓴다) ──
 const keys = new Set<string>();
 let meowQueued = false, thumperQueued = false;
-const pressed = new Set<string>();
+const pressed = new Set<string>(), ENTER = ['Enter', 'NumpadEnter'];
+/** Enter를 누르고 있은 시간. 다 차면 장면을 통째로 넘긴다 */
+let held = 0;
+const HOLD = 0.7;
 addEventListener('keydown', (e) => {
+  if (e.repeat && ENTER.includes(e.code)) e.preventDefault(); // 길게 누른 Enter가 뒤이어 뜬 메뉴의 단추까지 누르지 않게 한다
   if (screen === 'story') {
     if (e.code === 'Escape' || e.code === 'KeyP') { if (!e.repeat) pause(); return; }
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
@@ -181,16 +185,31 @@ const director = new Director({ cam, cat, dust, renderer, sound, score, talk, gr
   },
   desert() { director.close(); begin(); },
   won: (i) => { director.close(); chapterDone(i); },
-  lost(i, title, text) { director.close(); toDesert(); screen = 'end'; hud.lost(title, text, () => startChapter(i, true), openStory); },
+  lost(i, title, text) { director.close(); toDesert(); screen = 'end'; hud.lost(title, text, () => startChapter(i, true), openStory, () => startChapter(i, true, true)); },
 });
 function toDesert(tune: Mood = 'none') { chapter = -1; talk.clear(); talk.show(true); watchers.group.visible = false; grade.uniforms.uNight.value = 0; dust.uniforms.uTint.value.setRGB(1, 1, 1); world.night(false); score.play(tune); score.tension(0); sound.scene(0, 0); sound.update(0, 0, false); thumper.group.visible = false; worm.group.visible = false; cat.setSuit(false); cat.setBlue(blueness()); cat.setScarf(save.up.suit > 0); hud.show(false); grades.uSpice.value = grades.uWarp.value = grades.uDanger.value = 0; }
 /** 이야기를 볼수록, 탐험을 거듭할수록 눈이 파래진다 */
 const blueness = () => clamp(Math.max(save.story / CHAPTERS, (save.stage - 1) / 8), 0, 1);
-function startChapter(i: number, again = false) {
+/** win: 조작을 건너뛰고 결말부터 본다 */
+function startChapter(i: number, again = false, win = false) {
   sound.start(); toDesert(); chapter = i; hud.hideMenu(); keys.clear(); pressed.clear();
-  if (i === DESERT && again) { begin(); return; }
-  screen = 'story'; director.open(i, again);
+  if (i === DESERT && again) { begin(); if (win) reachBag(); return; }
+  screen = 'story'; director.open(i, again, win);
 }
+/** 4장의 조작을 건너뛴다. 가방 앞에 다다른 것으로 친다 */
+function reachBag() {
+  if (sim.phase !== 'play') return;
+  const f = world.shelter.rotation.y, c = sim.cat, w = sim.worm;
+  sim.catnip = Math.max(sim.catnip, sim.rules.goal); sim.thumper = null; sim.events.length = 0; thumper.group.visible = false; worm.group.visible = false;
+  c.x = SHELTER.x + Math.sin(f) * 4.4; c.z = SHELTER.z + Math.cos(f) * 4.4; c.heading = f + Math.PI; c.speed = 0; c.mode = 'idle';
+  w.x = -SHELTER.x; w.z = -SHELTER.z; w.state = 'roam'; w.t = w.lock = 0;
+  talk.clear(); hud.reset(); yaw = f + Math.PI; pitch = 0.17; vision = 0; fade = 1; hud.dark(1); snapCamera();
+}
+/** 지금 건너뛸 수 있는 것: 컷신이나 가방 앞의 쪽지면 장면을, 조작 중이면 그 대목을 */
+const skippable = (): '' | 'scene' | 'play' => (screen === 'story' ? (director.phase !== 'play' ? 'scene' : director.canWin ? 'play' : '') : screen === 'play' && chapter === DESERT ? (sim.phase === 'won' ? 'scene' : sim.phase === 'play' ? 'play' : '') : '');
+function skipScene() { if (screen === 'story') director.skipScene(); else if (skippable() === 'scene') { talk.say('note'); talk.clear(); endT = 9; } }
+function skipPlay() { if (skippable() !== 'play') return; if (screen === 'story') director.skipPlay(); else reachBag(); }
+document.querySelector<HTMLButtonElement>('#skip button')!.addEventListener('click', (e) => { (e.currentTarget as HTMLElement).blur(); skipScene(); });
 function chapterDone(i: number) {
   const gift = finishChapter(save, i), ok = store(save);
   // 4장은 밤의 가방 앞에 머문 채로 결과를 보여 준다
@@ -236,7 +255,7 @@ function toTitle() { toDesert(menuTune()); renderer.toneMappingExposure = 0.86; 
 const menuTune = (): Mood => (!sound.ctx ? 'none' : score.mood === 'lullaby' ? 'lullaby' : 'theme');
 for (const k of ['pointerdown', 'keydown']) addEventListener(k, () => { if (sound.ctx || screen !== 'title') return; sound.start(); score.play('theme'); }, { capture: true });
 function quit() { if (director.active) { director.close(); toTitle(); return; } finish(); worm.group.visible = false; world.sand.uStrike.value.w = 0; hud.show(false); toTitle(); }
-function pause() { if (screen !== 'play' && screen !== 'story') return; paused = screen; talk.show(false); screen = 'pause'; score.hold(true); sound.scene(0, 0); keys.clear(); document.exitPointerLock?.(); sound.update(0, 0, false); hud.pause(resume, quit, chapter); }
+function pause() { if (screen !== 'play' && screen !== 'story') return; const kind = skippable(); paused = screen; talk.show(false); screen = 'pause'; score.hold(true); sound.scene(0, 0); keys.clear(); document.exitPointerLock?.(); sound.update(0, 0, false); hud.pause(resume, quit, chapter, kind ? { label: kind === 'scene' ? '장면 건너뛰기' : '이 대목 건너뛰기', go: () => { resume(); (kind === 'scene' ? skipScene : skipPlay)(); }, quiet: true } : null); }
 function resume() { screen = paused; keys.clear(); pressed.clear(); talk.show(true); score.hold(false); if (screen === 'play') lock(); }
 
 function handle(e: GameEvent) {
@@ -463,7 +482,7 @@ function updateGame(dt: number) {
   }
   if (playing && sim.phase !== 'play' && !(chapter === DESERT && talk.busy && sim.phase === 'won') && endT > (sim.phase === 'won' ? 4.4 : w.caught ? 3.3 : 2.2)) {
     screen = 'end'; document.exitPointerLock?.(); hud.show(false);
-    if (chapter === DESERT) { if (sim.phase === 'won') chapterDone(DESERT); else hud.end(sim, save, 0, true, openStory, () => startChapter(DESERT, true), true); return; }
+    if (chapter === DESERT) { if (sim.phase === 'won') chapterDone(DESERT); else hud.end(sim, save, 0, true, openStory, () => startChapter(DESERT, true), () => startChapter(DESERT, true, true)); return; }
     hud.end(sim, save, kept, stored, () => { toDesert(); openBag(); }, beginFree);
   }
 }
@@ -473,7 +492,9 @@ let last = performance.now(), slow = 0, frames = 0;
 const shadowFocus = new THREE.Vector3();
 function frame(step: number) {
   // 로딩이 길면 첫 프레임의 시각이 시작 시각보다 앞설 수 있다. 음수 시간은 움직임 계산을 폭주시킨다.
-  const dt = clamp(step, 0, 0.05);
+  const dt = clamp(step, 0, 0.05), skip = skippable();
+  held = skip === 'scene' && ENTER.some((k) => keys.has(k)) ? held + dt : 0; if (held > HOLD) { held = 0; for (const k of ENTER) keys.delete(k); skipScene(); }
+  hud.skipHint(skip, held / HOLD);
   if (screen !== 'pause') {
     time += dt;
     score.update();

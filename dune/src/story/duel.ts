@@ -7,7 +7,7 @@ import { Cliff } from './villain';
 import { createSand, rockGeo, sharedNoise } from '../world';
 import { clamp, lerp, noise2, smoothstep } from '../terrain';
 import { Rig, V, freeScene, type Chapter, type Phase, type Readout, type Stage, type StoryInput } from './stage';
-import { ARENA, CAVE, createDuel, stepDuel, type Side } from './rules';
+import { ARENA, CAVE, createDuel, stepDuel, type Side, skipDuel } from './rules';
 import { Crowd, Shield, box, cageMesh, cucumberGeometry, figureGeometry, lightShaft, mesh } from './props';
 
 const GAP = 1.55;
@@ -113,6 +113,7 @@ export class DuelChapter implements Chapter {
     return new Crowd(list, cucumberGeometry(), new THREE.MeshStandardMaterial({ color: 0x3d7a34, roughness: 0.55 }), undefined, false);
   }
 
+  win() { skipDuel(this.sim); }
   update(dt: number, t: number, i: StoryInput, phase: Phase, _pt: number, shot: string, st: number): Readout {
     if (!this.arena && phase === 'intro' && (shot === 'cliff' || shot === 'hide')) { this.cliff ??= new Cliff(this.s); this.out = true; this.mine.mesh.visible = this.theirs.mesh.visible = false; this.scene = this.cliff.scene; this.rig.shot(shot); this.s.score.play('desert'); this.cliff.update(dt, t, shot, st, this.rig); return {}; }
     if (this.out) this.comeIn();
