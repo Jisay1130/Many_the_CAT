@@ -265,3 +265,18 @@ export function stepRide(s: RideSim, i: RideInput, dt: number) {
   if (s.grip <= 0) { s.grip = 0; s.result = 'lost'; s.events.push('lost'); }
   else if (s.d >= RIDE.length) { s.result = 'won'; s.events.push('won'); }
 }
+
+// ── 건너뛰기: 손을 대지 않고 이긴 자리로 보낸다. 결말 장면은 이 상태에서 이어진다 ──
+type Skippable = { result: Result; events: unknown[] };
+const won = <S extends Skippable>(s: S, end: Partial<S>) => { if (s.result) return; Object.assign(s, end, { result: 'won' }); s.events.length = 0; s.events.push('won'); };
+export const skipBox = (s: BoxSim) => won(s, { breath: BOX.breaths, fear: Math.min(s.fear, 60) });
+export const skipSeek = (s: SeekSim) => won(s, { phase: 'catch', eye: 'away', d: SEEK.near, v: 0, alert: 0, p: 0.5 });
+export const skipDuel = (s: DuelSim) => won(s, { foeHp: 0, foe: 'done', ft: 0, charge: 0 });
+export const skipDream = (s: DreamSim) => won(s, { phase: 'walk', t: DREAM.walk, round: DREAM.time.length });
+export const skipRide = (s: RideSim) => won(s, { phase: 'ride', d: RIDE.length, x: 0, a: 0, v: RIDE.v1, gusts: [], gt: -1 });
+/** 수확기가 삼켜지는 순간까지만 보낸다. 다음 걸음에서 이긴다 */
+export function skipFlight(s: FlightSim) {
+  if (s.result) return;
+  for (const c of s.crew) { c.aboard = true; c.p = 1; }
+  Object.assign(s, { x: -90, z: 90, alt: 50, speed: 0, vy: 0, worm: 0.001 }); s.events.length = 0;
+}

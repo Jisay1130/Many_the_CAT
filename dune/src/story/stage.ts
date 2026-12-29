@@ -27,6 +27,8 @@ export interface Chapter {
   scene: THREE.Scene; result: Result; cause: string;
   /** phase: 지금 단계, pt: 그 단계에서 흐른 시간, shot: 대본이 정한 컷, st: 그 컷이 시작된 뒤 흐른 시간 */
   update(dt: number, t: number, input: StoryInput, phase: Phase, pt: number, shot: string, st: number): Readout;
+  /** 조작을 건너뛰고 이긴 상태로 보낸다 */
+  win(): void;
   dispose(): void;
 }
 

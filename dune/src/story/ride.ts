@@ -5,7 +5,7 @@ import { SUN_DIR, aimSun, catnipPlant, createSky, createSun, rockGeo } from '../
 import { clamp, lerp, smoothstep } from '../terrain';
 import { DuneField } from './field';
 import { Giant } from './giant';
-import { RIDE, createRide, stepRide } from './rules';
+import { RIDE, createRide, stepRide, skipRide } from './rules';
 import { Crowd, Thumper, figureGeometry, box, merge, mesh, metal } from './props';
 import { Rig, V, freeScene, type Chapter, type Phase, type Readout, type Stage, type StoryInput } from './stage';
 
@@ -98,6 +98,15 @@ export class RideChapter implements Chapter {
     this.trail.push(this.head.x, this.head.y, this.head.z);
   }
 
+  /** 벌레가 있던 자리에서 그대로 성벽 앞에 다다른 것으로 친다 */
+  win() {
+    const m = this.sim, on = m.phase === 'ride'; if (m.result) return; skipRide(m);
+    // 아직 오르지 못했으면 벌레 몸이 놓일 길을 먼저 깐다
+    if (!on) for (let D = Math.max(-this.head.z, -LEN), end = D + LEN + 60; D < end; D += 0.9) this.wormPath(D, 0);
+    this.base = -this.head.z - m.d; this.after = 3; this.jump = 0; this.ate = true; this.thumper.group.visible = false;
+    this.layout(); for (const o of [...this.rocks, ...this.nips]) o.visible = false;
+    this.field.fill(0, this.head.z + LEAD - 60);
+  }
   update(dt: number, t: number, i: StoryInput, phase: Phase, pt: number, shot: string, st: number): Readout {
     const m = this.sim, { cat, dust, sound, score } = this.s, H = this.field.height, was = m.phase;
     if (phase === 'play') stepRide(m, { steer: i.ax, brace: i.space, jump: i.tap }, dt);

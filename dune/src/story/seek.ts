@@ -4,7 +4,7 @@ import { MILK, actor, setFurRim } from '../cat';
 import { aimSun, createSky, createSun } from '../world';
 import { clamp, lerp, smoothstep } from '../terrain';
 import { DuneField, flatDune } from './field';
-import { SEEK, createSeek, stepSeek } from './rules';
+import { SEEK, createSeek, stepSeek, skipSeek } from './rules';
 import { Crowd, box, cucumberGeometry, figureGeometry, lamp, lightShaft, mesh, metal } from './props';
 import { Rig, V, freeScene, type Chapter, type Phase, type Readout, type Stage, type StoryInput } from './stage';
 
@@ -97,6 +97,7 @@ export class SeekChapter implements Chapter {
   }
   private enterRoom() { const { cat, dust, renderer } = this.s; this.scene = this.room; this.room.add(cat.root, this.milk.root, this.milk.tail, dust.points); dust.ground = () => 0; dust.clear(); renderer.toneMappingExposure = 0.95; setFurRim(0.4); this.s.sound.scene(0, 0); }
 
+  win() { skipSeek(this.sim); this.milkZ = 1; }
   update(dt: number, t: number, i: StoryInput, phase: Phase, _pt: number, shot: string, st: number): Readout {
     const { cat, dust, sound, score, grade } = this.s, q = this.sim, h = this.milk, r = this.rig, key = phase === 'play' ? (q.phase === 'catch' ? 'grab' : 'play') : phase + shot, first = key !== this.at; this.at = key; r.shot(key);
     if (phase === 'intro' && shot === 'arrive') { if (first) { this.land ??= new Landing(this.s); this.land.enter(h); this.scene = this.land.scene; score.play('arrival'); } this.land!.update(dt, t, st, r, h); return {}; }

@@ -5,7 +5,7 @@ import { HOPPANG, JJABDAM, KID, MILK, TABBY, actor, setFurRim } from '../cat';
 import { clamp, lerp, noise2, smoothstep } from '../terrain';
 import { flatDune } from './field';
 import { NightDesert } from './night';
-import { DREAM, createDream, stepDream, type Side } from './rules';
+import { DREAM, createDream, stepDream, type Side, skipDream } from './rules';
 import { Crowd, cageMesh, figureGeometry, lamp, lightShaft, merge, mesh, metal } from './props';
 import { DREAM_LIES, DREAM_TRUE } from './script';
 import { Rig, V, freeScene, type Chapter, type Phase, type Readout, type Stage, type StoryInput } from './stage';
@@ -78,6 +78,7 @@ export class DeepChapter implements Chapter {
     this.base.set(0, 0, 0); this.pos.copy(this.base);
   }
 
+  win() { skipDream(this.sim); }
   update(dt: number, t: number, i: StoryInput, phase: Phase, _pt: number, shot: string, st: number): Readout {
     const dream = phase === 'play' || (phase === 'outro' && shot === 'vision'), key = dream ? phase : phase + shot, first = key !== this.at; this.at = key;
     if (dream !== this.inside) { if (dream) this.enterDream(); else { this.s.grade.uWarp.value = 1; this.enterHall(); } }

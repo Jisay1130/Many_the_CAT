@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { SIAMESE, actor, setFurRim } from '../cat';
 import { clamp, lerp, smoothstep } from '../terrain';
 import { Rig, V, freeScene, type Chapter, type Phase, type Readout, type Stage, type StoryInput } from './stage';
-import { BOX, createBox, stepBox } from './rules';
+import { BOX, createBox, stepBox, skipBox } from './rules';
 import { Space } from './space';
 import { box, lamp, lightShaft, mesh, metal } from './props';
 
@@ -64,6 +64,7 @@ export class BoxChapter implements Chapter {
     s.score.play('hush');
   }
 
+  win() { skipBox(this.sim); }
   update(dt: number, t: number, i: StoryInput, phase: Phase, pt: number, shot: string, st: number): Readout {
     const out = shot === 'space' || shot === 'ships'; this.scene = out ? this.space.scene : this.room; this.rig.shot(phase === 'play' ? 'play' : shot);
     if (out) { this.space.update(t, dt, shot, st, this.rig); return {}; }

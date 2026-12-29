@@ -12,7 +12,7 @@ export class Sound {
   start() {
     if (this.ctx) { void this.ctx.resume(); return; }
     const c = (this.ctx = new AudioContext());
-    this.master = c.createGain(); this.master.gain.value = this.muted ? 0 : 0.7;
+    this.master = c.createGain(); this.master.gain.value = this.muted || this.hushed ? 0 : 0.7;
     const comp = c.createDynamicsCompressor();
     comp.threshold.value = -11; comp.knee.value = 9; comp.ratio.value = 7; comp.attack.value = 0.004; comp.release.value = 0.22;
     this.master.connect(comp).connect(c.destination);
@@ -149,9 +149,12 @@ export class Sound {
     o.start(t); o.stop(t + 0.85 * slow);
   }
 
+  private hushed = false;
+  private level() { if (this.ctx) this.master.gain.setTargetAtTime(this.muted || this.hushed ? 0 : 0.7, this.ctx.currentTime, 0.05); }
+  /** 장면을 건너뛰는 동안 밀린 소리가 한꺼번에 나지 않게 한다 */
+  hush(on: boolean) { if (on !== this.hushed) { this.hushed = on; this.level(); } }
   toggle() {
-    this.muted = !this.muted;
-    if (this.ctx) this.master.gain.setTargetAtTime(this.muted ? 0 : 0.7, this.ctx.currentTime, 0.05);
+    this.muted = !this.muted; this.level();
     return this.muted;
   }
 }

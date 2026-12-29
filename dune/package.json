@@ -1,7 +1,7 @@
 {
   "name": "manys-dune",
   "private": true,
-  "version": "0.5.4",
+  "version": "0.6.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,6 +10,7 @@
     "test": "vitest run",
     "test:play": "node tests/play.mjs",
     "test:story": "node tests/story.mjs",
+    "test:skip": "node tests/skip.mjs",
     "music": "node music.mjs",
     "build:single": "npm run build && node single.mjs"
   },
